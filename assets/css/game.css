@@ -1735,15 +1735,30 @@
     justify-content: center;
     margin-top: 2px;
   }
-  /* на самом узком боковом кадре (568×320) даже две колонки не помещаются: шрифт мельче и плотнее */
+  /* самый узкий боковой кадр (568×320): ширина кадра 480 px, панель 448 px, колонки по ~200 px.
+     Здесь даже две колонки не спасают — тексты третьего уровня длиннее, поэтому мельче и плотнее. */
   @media (max-height: 340px) {
+    .screen--bottom .panel {
+      gap: 4px;
+      padding: 8px 12px 10px;
+      column-gap: 10px;
+    }
+    .screen--bottom .panel__title {
+      font-size: 1.3rem;
+    }
     .screen--bottom .panel > :not(.eyebrow):not(.panel__title):not(.panel__actions) {
-      font-size: 0.95rem;
-      line-height: 1.45;
+      font-size: 0.9rem;
+      line-height: 1.4;
     }
     .screen--bottom .tip {
-      padding: 6px 10px;
-      line-height: 1.35;
+      padding: 5px 9px;
+      line-height: 1.32;
+    }
+    .screen--bottom .panel > .panel__actions {
+      margin-top: 0;
+    }
+    .screen--bottom .panel > .panel__actions .btn {
+      min-height: 38px;
     }
   }
 }
