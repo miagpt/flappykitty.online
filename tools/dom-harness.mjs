@@ -121,7 +121,7 @@ const KEEP = new Set([
  * @param {string} file  имя страницы, например 'play.html'
  * @param {{save?: object|null, query?: string, globals?: object}} opts
  */
-export async function openPage(file, { save = null, query = '', globals = {} } = {}) {
+export async function openPage(file, { save = null, rawSave = null, query = '', globals = {} } = {}) {
   // Счётчик страниц: модули игры (а с ними и кэш сохранения) загружаются заново на каждую страницу,
   // как в браузере. Иначе второй тест увидел бы сохранение, которое прочитал первый.
   globalThis.__pageNo = (globalThis.__pageNo || 0) + 1;
@@ -194,6 +194,7 @@ export async function openPage(file, { save = null, query = '', globals = {} } =
   if (save) {
     window.localStorage.setItem('flappykitty.save.v1', JSON.stringify({ epoch: 1, ...save }));
   }
+  if (rawSave) window.localStorage.setItem('flappykitty.save.v1', rawSave); // испорченная запись — как есть
   // --- глобальные имена, которых ждут модули.
   // Копируем заново на каждую страницу: иначе после love.html игра увидела бы чужие document и location.
   // Не трогаем то, на чём держится сам Node (см. KEEP ниже).

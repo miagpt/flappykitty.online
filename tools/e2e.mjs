@@ -351,6 +351,7 @@ await test('первый запуск: меню → вступление → п�
   assert(!(await visible(page, '#bday')), 'поздравление видно не в день рождения');
   await page.click('#btnEndless');
   equal(await screen(page), 'menu', 'закрытый бесконечный режим не должен запускаться');
+  assert((await text(page, '#toast')).includes('раунд 1'), 'подсказка объясняет, что нужно для бесконечного режима');
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
   equal(await text(page, '#introName'), 'Гостиная', 'название раунда');
@@ -958,13 +959,19 @@ await test('пляжная полка: закрыта до третьего ур
   await waitScreen(closed, 'wardrobe');
   equal(await closed.evaluate(() => document.getElementById('beach').hidden), false, 'полка «Пляж» видна в гардеробе');
   equal(await closed.evaluate(() => document.getElementById('beachLocked').hidden), false, 'до третьего уровня полка заперта');
-  equal(await closed.evaluate(() => document.querySelectorAll('#beachList .beach__row .beach__item').length), 0, 'пока полка заперта, вещей не видно');
+  // в querySelectorAll попадают и строки, скрытые через display:none, поэтому проверяем видимость сами
+  const closedVisible = await closed.evaluate(
+    () => [...document.querySelectorAll('#beachList .beach__item')].filter((li) => li.getClientRects().length > 0).length
+  );
+  equal(closedVisible, 0, 'пока полка заперта, вещей не видно');
+  const closedButtons = await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__item .btn')].map((b) => `${b.textContent.trim()}${b.disabled ? '*' : ''}`));
+  equal(new Set(closedButtons), new Set(['Скоро*']), 'вместо покупки — неактивное «Скоро»');
   equal(await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__slot h4')].map((h) => h.textContent)), ['Купальник', 'Панамка', 'Очки', 'Аксессуар'], 'четыре полки');
   const closedSave = await stored(closed);
   equal([closedSave.beach, closedSave.beachItems], [{ swim: null, hat: null, glasses: null, trinket: null }, []], 'в сохранении пустой набор');
   await closed.close();
 
-  // третий уровень открыт: покупаем купальник и панамку
+  // третий уровень открыт (первый раунд доступен): покупаем купальник и панамку
   const levels = {};
   for (let i = 1; i <= PER * 2; i++) levels[i] = { done: true, stars: 3, hearts: 20 };
   const page = track(await game({ save: { rounds: PER * 2, levels, notes: upTo(PER * 2), hearts: 300, totalHearts: 300, plays: 9 } }));

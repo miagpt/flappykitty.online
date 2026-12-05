@@ -489,6 +489,35 @@ NAMES.push('страницы сайта открываются, скрипты �
   }
 });
 
+NAMES.push('битое сохранение в браузере: игра открывается и работает'); await test('битое сохранение в браузере: игра открывается и работает', async () => {
+  await openPage('play.html', { rawSave: '{"hearts": "много", "levels": 4, "notes": "все"' });
+  const fk = await loadGame('?broken=1');
+  await waitScreen(fk, 'menu');
+  equal(text('#btnPlayLabel'), 'Играть', 'главная кнопка как у нового игрока');
+  fk.go('levels');
+  await wait(80);
+  equal(qa('#levelList .tier').length, 3, 'уровни нарисовались');
+  const d = stored();
+  assert(d && d.hearts === 0, 'испорченная запись заменена чистой');
+});
+
+NAMES.push('сохранение из будущей версии не стирается'); await test('сохранение из будущей версии не стирается', async () => {
+  await openPage('play.html', {
+    save: {
+      epoch: 99,
+      hearts: 7,
+      levels: { 1: { done: true, stars: 2, hearts: 9 } },
+      notes: [1],
+      superMia: { stage: 2 },
+    },
+  });
+  const fk = await loadGame('?future=1');
+  await waitScreen(fk, 'menu');
+  const d = stored();
+  equal([d.hearts, d.levels[1].stars], [7, 2], 'прогресс из будущей версии сохранён');
+  equal(d.superMia, { stage: 2 }, 'незнакомые поля не потеряны');
+});
+
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);
