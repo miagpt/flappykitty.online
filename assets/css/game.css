@@ -1649,6 +1649,16 @@
     margin-bottom: 0;
     gap: 8px;
   }
+  /* Вступление на низком экране: история раунда и подсказка — обычный текст в 17 px,
+     а на 320×480 он вместе с названием и кнопкой выше кадра. Плотнее, но читаемо. */
+  .screen--bottom .panel > :not(.eyebrow):not(.panel__title):not(.panel__actions) {
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+  .screen--bottom .tip {
+    padding: 8px 12px;
+    line-height: 1.4;
+  }
 }
 
 /* Телефон боком: пауза, победа, проигрыш и конец бесконечного полёта. В один столбик окно выше экрана —
@@ -1699,6 +1709,42 @@
   }
   .screen[data-name='over'] .score__n {
     font-size: 1.6rem;
+  }
+  /* Вступление к раунду на телефоне боком: история раунда и подсказка длиннее, чем на первых двух
+     уровнях, и в один столбик окно перестало помещаться. Панель шире кадра не станет — переносим
+     подсказку вправо от истории, как в окнах победы и проигрыша. */
+  .screen--bottom .panel {
+    width: min(100%, 620px);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+    text-align: left;
+  }
+  .screen--bottom .panel > * {
+    grid-column: 1;
+  }
+  .screen--bottom .panel > .tip {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    margin: 0;
+    text-align: left;
+  }
+  .screen--bottom .panel > .panel__actions {
+    grid-column: 1 / -1;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  /* на самом узком боковом кадре (568×320) даже две колонки не помещаются: шрифт мельче и плотнее */
+  @media (max-height: 340px) {
+    .screen--bottom .panel > :not(.eyebrow):not(.panel__title):not(.panel__actions) {
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .screen--bottom .tip {
+      padding: 6px 10px;
+      line-height: 1.35;
+    }
   }
 }
 
