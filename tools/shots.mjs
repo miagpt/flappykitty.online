@@ -37,33 +37,18 @@ renderer.resize();
 const skin = SKINS[0];
 const skinImg = await loadImage(path.join(ROOT, skin.src));
 
-// В браузере makeSticker берёт настоящий <img>; здесь картинку из Node надо завернуть так,
-// чтобы render.js увидел у неё naturalWidth/naturalHeight и смог нарисовать её сам.
-function htmlImage(img) {
-  // render.js читает у картинки только naturalWidth/naturalHeight (оба — геттеры без сеттеров),
-  // поэтому оборачиваем её в отдельный объект, а рисуем через drawImage самой картинки.
-  return {
-    naturalWidth: img.width,
-    naturalHeight: img.height,
-    width: img.width,
-    height: img.height,
-    draw(ctx, ...args) {
-      ctx.drawImage(img, ...args);
-    },
-  };
-}
-// setSkin зовёт makeSticker, который рисует DOM-картинку — в Node так нельзя.
-// Ставим облик и стикер напрямую: стикер лучше вырезать из настоящей картинки (см. sticker ниже).
+// В браузере setSkin зовёт makeSticker, а тот рисует готовый <img> с обрезанным фоном.
+// Здесь <img> нет — облик и стикер ставим напрямую: стикер вырезаем из настоящей картинки.
 renderer.skin = skin;
+renderer.sticker = makeSticker(skinImg, skin.w);
 
-// makeSticker рисует картинку — подменим её содержимое на настоящую: render.js ждёт HTMLImageElement.
-// Проще: пересобрать стикер самим, повторив логику makeSticker из render.js.
-function sticker(canvasApi, img, worldW) {
+/** Тот же приём, что в render.js: картинку много раз сдвигают по кругу, потом вырезают по силуэту. */
+function makeSticker(img, worldW) {
   const px = Math.ceil(worldW * 3);
   const ratio = img.height / img.width;
   const h = Math.ceil(px * ratio);
   const pad = Math.ceil(px * 0.04);
-  const c = canvasApi.createCanvas(px + pad * 2, h + pad * 2);
+  const c = createCanvas(px + pad * 2, h + pad * 2);
   const x = c.getContext('2d');
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
@@ -76,7 +61,6 @@ function sticker(canvasApi, img, worldW) {
   x.drawImage(img, pad, pad, px, h);
   return { canvas: c, ratio, pad: pad / px };
 }
-renderer.sticker = sticker({ createCanvas }, skinImg, skin.w);
 
 const ids = process.argv.slice(2).map(Number).filter(Boolean);
 const list = ids.length ? ROUNDS.filter((r) => ids.includes(r.id)) : ROUNDS.filter((r) => r.level === 3);
