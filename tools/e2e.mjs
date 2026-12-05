@@ -584,7 +584,7 @@ await test('финал второго уровня: последняя запи�
   await waitScreen(page, 'intro');
   equal(await text(page, '#introName'), roundNameOf(PER * 2), 'название последнего раунда второго уровня');
   assert(await page.evaluate(() => window.__fk.sim.finale), 'последний раунд уровня помечен финалом');
-  equal(await text(page, '#introEyebrow'), eyebrowOf(PER * 2 - 1), 'строка над названием');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(PER * 2), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
@@ -670,7 +670,7 @@ await test('финал третьего уровня: последняя зап�
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
   equal(await text(page, '#introName'), roundNameOf(TOTAL), 'название последнего раунда третьего уровня');
-  equal(await text(page, '#introEyebrow'), eyebrowOf(TOTAL - 1), 'строка над названием');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(TOTAL), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
