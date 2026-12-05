@@ -2,7 +2,9 @@
 
 import { CONFIG, setSignature, isBirthday } from '../config.js';
 import { save } from '../storage.js';
-import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, SKINS, POWERUPS } from './levels.js';
+import { LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
+import { BEACH_SLOTS, BEACH_ITEMS, beachItemsOf } from './beach.js';
+import { drawBeachWear } from './beach-layers.js';
 import { Sim } from './sim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
@@ -62,6 +64,7 @@ async function applySkin(id) {
   const skin = SKINS.find((s) => s.id === id) || SKINS[0];
   if (!images[skin.id]) images[skin.id] = await loadImage(skin.src);
   renderer.setSkin(skin, images[skin.id]);
+  renderer.setBeach(save.data.beach);
 }
 
 async function boot() {
@@ -89,7 +92,7 @@ async function boot() {
   attract();
   // шрифт названия мог догрузиться позже — просвет под ним изменится
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeMenuMia).catch(() => {});
-  // ?round=N — номер раунда подряд, от 1 до 20; ?level=N — то же самое, старое имя (ссылки из прежней версии)
+  // ?round=N — номер раунда подряд, от 1 до 28; ?level=N — то же самое, старое имя (ссылки из прежней версии)
   const jump = parseInt(params.get('round') || params.get('level'), 10);
   if (jump && (DEV || save.isRoundOpen(jump)) && ROUNDS[jump - 1]) startRound(jump);
   else go('menu');
@@ -135,7 +138,7 @@ function go(name) {
     placeMenuMia(); // после refreshMenu: строка с рекордом меняет высоту блока кнопок
   }
   if (name === 'levels') renderLevels();
-  if (name === 'wardrobe') renderSkins();
+  if (name === 'wardrobe') { renderSkins(); renderBeach(); }
   if (musicStarted) {
     if (name === 'pause') sound.stopMusic();
     else sound.startMusic();
@@ -147,6 +150,11 @@ function go(name) {
   if (focusable && matchMedia('(hover: hover)').matches) focusable.focus({ preventScroll: true });
 }
 
+/** Бесконечный режим открывается после первого пройденного раунда (или сразу в режиме проверки). */
+function endlessOpen() {
+  return DEV || !!(save.data.levels[1] && save.data.levels[1].done);
+}
+
 function refreshMenu() {
   const d = save.data;
   $$('[data-wallet]').forEach((e) => (e.textContent = d.hearts));
@@ -155,10 +163,9 @@ function refreshMenu() {
   const started = Object.keys(d.levels).length > 0;
   $('#btnPlayLabel').textContent = allDone ? 'Играть снова' : started ? roundLabel(ROUNDS[next - 1]) : 'Играть';
   $('#btnPlay').classList.toggle('btn--long', started && !allDone); // длинная подпись — шрифт мельче, без переноса
-  const endlessOpen = DEV || (d.levels[1] && d.levels[1].done);
   const be = $('#btnEndless');
-  be.setAttribute('aria-disabled', endlessOpen ? 'false' : 'true');
-  $('use', be).setAttribute('href', endlessOpen ? '#i-infinity' : '#i-lock');
+  be.setAttribute('aria-disabled', endlessOpen() ? 'false' : 'true');
+  $('use', be).setAttribute('href', endlessOpen() ? '#i-infinity' : '#i-lock');
   const best = $('#menuBest');
   best.hidden = !d.best;
   best.textContent = `Рекорд: ${d.best}`;
@@ -268,7 +275,7 @@ function attract() {
   sound.setTheme(sim.theme);
 }
 
-/** Экран «Уровни»: два уровня, в каждом десять раундов и письмо в конце. */
+/** Экран «Уровни»: три уровня, в первых двух по десять раундов, в третьем восемь, в конце каждого — письмо. */
 function renderLevels() {
   const d = save.data;
   const box = $('#levelList');
@@ -361,15 +368,115 @@ function worldName(theme) {
   return r ? roundName(r) : THEMES[theme].name;
 }
 
-/** Миры бесконечного режима: первый уровень — всегда, второй — когда он открыт (чтобы не показывать его заранее). */
+/** Миры бесконечного режима: первый уровень — всегда, следующие — когда открыт их первый раунд
+    (чтобы не показывать миры третьего уровня заранее). */
 function endlessWorlds() {
-  const open = DEV || save.isRoundOpen(ROUNDS_PER_LEVEL + 1);
-  return ROUNDS.filter((r) => r.level === 1 || open).map((r) => r.theme);
+  return ROUNDS.filter((r) => r.level === 1 || DEV || save.isRoundOpen(firstRoundOf(r.level))).map((r) => r.theme);
+}
+
+/** Пляжная полка открывается вместе с третьим уровнем: до него гардероб спойлерит сюжет. */
+function beachOpen() {
+  return DEV || save.isRoundOpen(firstRoundOf(3));
+}
+
+/** Превью вещи: рисуем её тем же кодом, что и на Мие, но без картинки облика —
+    так на экране видно ровно то, что наденется. */
+function beachPreview(item) {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  c.className = 'beach__art';
+  const ctx = c.getContext('2d');
+  // вещь нарисована в координатах Мии (0..1 по её росту) — здесь показываем её крупно и по центру
+  ctx.translate(48, item.slot === 'hat' ? 84 : 52);
+  ctx.scale(104, 104);
+  const one = { ...save.data.beach, [item.slot]: item.id };
+  drawBeachWear(ctx, one, BEACH_ITEMS);
+  return c;
+}
+
+function renderBeach() {
+  const box = $('#beach');
+  if (!box) return;
+  const d = save.data;
+  const open = beachOpen();
+  $('#beachLocked').hidden = open;
+  box.hidden = false;
+  const list = $('#beachList');
+  list.innerHTML = '';
+  for (const slot of BEACH_SLOTS) {
+    const sec = document.createElement('section');
+    sec.className = 'beach__slot' + (open ? '' : ' is-locked');
+    sec.dataset.slot = slot.id;
+    const head = document.createElement('h4');
+    head.textContent = slot.name;
+    sec.appendChild(head);
+    const row = document.createElement('ul');
+    row.className = 'beach__row';
+    for (const item of beachItemsOf(slot.id)) {
+      const owned = d.beachItems.includes(item.id);
+      const worn = d.beach[slot.id] === item.id;
+      const li = document.createElement('li');
+      li.className = 'beach__item' + (worn ? ' is-on' : '') + (owned ? '' : ' is-locked');
+      li.dataset.item = item.id;
+      li.appendChild(beachPreview(item));
+      const name = document.createElement('span');
+      name.className = 'beach__name';
+      name.textContent = item.name;
+      li.appendChild(name);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn--small' + (worn ? ' btn--gold' : ' btn--ghost');
+      if (!open) {
+        b.textContent = 'Скоро';
+        b.disabled = true;
+      } else if (worn) {
+        if (slot.required) {
+          b.textContent = 'Надето';
+          b.disabled = true;
+        } else {
+          b.textContent = 'Снять';
+          b.addEventListener('click', () => {
+            save.wearBeachItem(slot.id, null);
+            renderer.setBeach(save.data.beach);
+            sound.play('click');
+            renderSkins();
+          });
+        }
+      } else if (owned) {
+        b.textContent = 'Надеть';
+        b.addEventListener('click', () => {
+          save.wearBeachItem(slot.id, item.id);
+          renderer.setBeach(save.data.beach);
+          sound.play('meow');
+          renderSkins();
+        });
+      } else {
+        b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>${item.price}`;
+        b.setAttribute('aria-label', `Купить «${item.name}» за ${item.price} сердечек`);
+        if (d.hearts < item.price) {
+          b.disabled = true;
+          name.textContent = `${item.name} · не хватает ${item.price - d.hearts}`;
+        }
+        b.addEventListener('click', () => {
+          if (!save.buyBeachItem(item.id, item.price)) return sound.play('nope');
+          renderer.setBeach(save.data.beach);
+          sound.play('buy');
+          renderSkins();
+        });
+      }
+      li.appendChild(b);
+      row.appendChild(li);
+    }
+    sec.appendChild(row);
+    list.appendChild(sec);
+  }
 }
 
 function renderSkins() {
   const d = save.data;
   $$('[data-wallet]').forEach((e) => (e.textContent = d.hearts));
+  renderBeach(); // полка и облики показывают один и тот же кошелёк, поэтому обновляются вместе
   const list = $('#skinList');
   list.innerHTML = '';
   for (const s of SKINS) {
@@ -390,7 +497,7 @@ function renderSkins() {
     hint.textContent = s.hint;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn--small ' + (on ? 'btn--gold' : owned ? 'btn--ghost' : d.hearts >= s.price ? '' : 'btn--ghost');
+    b.className = 'btn btn--small' + (on ? ' btn--gold' : owned || d.hearts < s.price ? ' btn--ghost' : '');
     if (on) {
       b.textContent = 'Надето';
       b.disabled = true;
@@ -449,7 +556,7 @@ function startRound(id) {
   // «ворот: 22» верно при любом числе, «22 ворот» — нет.
   const eyebrow = $('#introEyebrow');
   eyebrow.textContent = '';
-  [`${roundLabel(l)} из ${ROUNDS_PER_LEVEL}`, `ворот: ${l.gates}`].forEach((part, i) => {
+  [`${roundLabel(l)} из ${roundsInLevel(l.level)}`, `ворот: ${l.gates}`].forEach((part, i) => {
     if (i) eyebrow.append(' · ');
     const span = document.createElement('span');
     span.className = 'nowrap';
@@ -568,7 +675,13 @@ function toast(text) {
 
 /* ---------- события симуляции ---------- */
 
-const HIT_SOUND = { bubble: 'pop2', bun: 'crumble', soldier: 'clank', ember: 'fizz', lightning: 'thunder' };
+const HIT_SOUND = {
+  bubble: 'pop2', bun: 'crumble', soldier: 'clank', ember: 'fizz', lightning: 'thunder',
+  // третий уровень: у каждой опасности свой призвук поверх общего удара
+  plane: 'plane', jet: 'blast', drone: 'drone', umbrella: 'umbrella', jetski: 'jetski',
+  monkey: 'monkey', jelly: 'jelly', rip: 'rip', crab: 'crab', firecracker: 'cracker',
+  firework: 'firework', swirl: 'swirl', lantern: 'pop',
+};
 
 function onEvent(ev) {
   switch (ev.type) {
@@ -648,6 +761,59 @@ function onEvent(ev) {
       break;
     case 'wind':
       sound.play('wind');
+      break;
+    // ---- третий уровень: Пхукет ----
+    case 'planeWarn':
+      sound.play('planeWarn');
+      break;
+    case 'plane':
+      sound.play('plane');
+      break;
+    case 'blast':
+      sound.play('blast');
+      break;
+    case 'drone':
+      sound.play('drone');
+      break;
+    case 'umbrella':
+      sound.play('umbrella');
+      break;
+    case 'jetski':
+      sound.play('jetski');
+      break;
+    case 'monkey':
+      sound.play('monkey');
+      break;
+    case 'jelly':
+      sound.play('jelly');
+      break;
+    case 'rip':
+      sound.play('rip');
+      break;
+    case 'crab':
+      sound.play('crab');
+      break;
+    case 'fireworks':
+      sound.play('firework');
+      break;
+    case 'fireworkWarn':
+      sound.play('fireworkWarn');
+      break;
+    case 'firework':
+      sound.play('firework');
+      buzz(30);
+      break;
+    case 'swirl':
+      sound.play('swirl');
+      break;
+    case 'coconut':
+      sound.play('coconut');
+      break;
+    case 'mango':
+      sound.play('mango');
+      break;
+    case 'shell':
+      sound.play('shell');
       break;
     case 'hit':
       sound.play('hit');
@@ -734,7 +900,9 @@ function showWin() {
 /** Тема музыки для открытого письма: у каждого письма своя. */
 function letterTheme(id) {
   const r = ROUNDS[id - 1];
-  return r && r.level > 1 ? 'email' : 'letter'; // имена тем — из audio.js (ROOTS/STYLE), а не выдуманные
+  // имена тем — из audio.js (ROOTS/STYLE), а не выдуманные: у каждого письма своя мелодия
+  const byLevel = ['letter', 'email', 'letter3'];
+  return (r && byLevel[r.level - 1]) || 'letter';
 }
 
 /** Наполняет листок записки или письма. Строки появляются одна за другой. */
@@ -1142,11 +1310,16 @@ function frame(now) {
   renderer.draw(sim, running ? viewDt : 0);
 }
 
-// крючки для отладки и автотестов
+// Крючки для отладки и автотестов: небольшой пульт для проверок в tools/scenarios.mjs —
+// состояние и переходы экранов. На игру не влияет, живёт только для проверок.
 window.__fk = {
   get sim() { return sim; },
   get screen() { return screen; },
-  go, startRound, startEndless, beginPlay, showWin, showNote, save, renderer, sound,
+  get mode() { return mode; },
+  get roundId() { return roundId; },
+  get dev() { return DEV; },
+  get endlessOpen() { return endlessOpen(); },
+  go, startRound, startEndless, beginPlay, showWin, showNote, save, renderer, sound, onEvent,
   freeze(v = true) { frozen = v; },
 };
 

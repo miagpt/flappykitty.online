@@ -22,9 +22,12 @@ globalThis.localStorage = {
 const HAZARDS = [
   'drop', 'balloon', 'cucumber', 'wind', 'rain', 'frog', 'yarn', 'bat',
   'dust', 'roomba', 'bubble', 'bird', 'bun', 'soldier', 'ember', 'steam', 'lightning',
+  // третий уровень: Пхукет
+  'plane', 'jet', 'drone', 'umbrella', 'jetski', 'swell', 'monkey', 'jelly', 'rip', 'crab',
+  'firecracker', 'lantern', 'firework', 'swirl',
 ];
 const { Sim } = await import('../assets/js/game/sim.js');
-const { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, SKINS, POWERUPS, WORLD, ENDLESS_THEMES, endlessParams } = await import('../assets/js/game/levels.js');
+const { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, roundsInLevel, firstRoundOf, TOTAL_ROUNDS, SKINS, POWERUPS, WORLD, ENDLESS_THEMES, endlessParams } = await import('../assets/js/game/levels.js');
 const { THEMES } = await import('../assets/js/game/themes.js');
 const { CONFIG, isBirthday } = await import('../assets/js/config.js');
 
@@ -71,41 +74,51 @@ test('раунды идут по порядку и ссылаются на су�
     for (const p of l.powerups) assert.ok(POWERUPS[p], `неизвестный бонус «${p}»`);
     for (const h of l.hazards) assert.ok(HAZARDS.includes(h), `неизвестная опасность «${h}»`);
   });
-  assert.equal(ROUNDS.length, 20, 'в сюжете двадцать раундов');
+  assert.equal(ROUNDS.length, TOTAL_ROUNDS, 'раундов в сюжете — сколько обещают уровни');
   assert.equal(new Set(ROUNDS.map((l) => l.theme)).size, ROUNDS.length, 'у каждого раунда свой мир');
-  // Два финала: 10-й раунд закрывает первый уровень, 20-й — второй.
-  // В каждом уровне финал длиннее и теснее любого своего раунда — и заметно длиннее предыдущего.
+  // Финал закрывает каждый уровень: после него приходит письмо.
   const finals = ROUNDS.filter((l) => l.finale).map((l) => l.id);
-  assert.deepEqual(finals, [10, 20], 'финалы — десятый и двадцатый раунды');
-  let start = 0;
-  for (const finId of finals) {
-    const block = ROUNDS.slice(start, finId);
+  assert.deepEqual(finals, LEVELS.map((lv) => firstRoundOf(lv.id) + roundsInLevel(lv.id) - 1), 'финал — последний раунд каждого уровня');
+  // В каждом уровне финал длиннее и теснее любого своего раунда — и заметно длиннее предыдущего.
+  // В длинных раундах третьего уровня разница по воротам меньше (иначе финал длился бы вечность),
+  // поэтому там сравниваем ещё и время полёта: финал обязан быть длиннее по секундам.
+  const flightTime = (l) => (560 + l.spacing * (l.gates - 1 + 1.2)) / l.speed;
+  for (const lv of LEVELS) {
+    const block = roundsOf(lv.id);
     const fin = block[block.length - 1];
     const prev = block[block.length - 2];
-    assert.ok(fin.gates / prev.gates >= 1.5, `финал № ${finId} должен быть заметно длиннее предыдущего раунда`);
+    assert.ok(fin.gates > prev.gates, `финал уровня ${lv.id} должен быть длиннее предыдущего раунда`);
+    if (fin.gates / prev.gates < 1.4) assert.ok(flightTime(fin) / flightTime(prev) >= 1.12, `финал уровня ${lv.id} должен заметно удлинить полёт`);
     for (const l of block.slice(0, -1)) {
-      assert.ok(l.gates < fin.gates, `раунд ${l.id} длиннее финала № ${finId}`);
+      assert.ok(l.gates < fin.gates, `раунд ${l.id} длиннее финала уровня ${lv.id}`);
       // финал может быть на волосок теснее любого раунда уровня, но не должен быть дырой уже него
       assert.ok(l.gap >= fin.gap - 8, `раунд ${l.id}: просвет ${l.gap} заметно шире, чем в финале ${fin.gap}`);
-      assert.ok(l.speed <= fin.speed + 6, `раунд ${l.id} быстрее финала № ${finId}`);
+      assert.ok(l.speed <= fin.speed + 6, `раунд ${l.id} быстрее финала уровня ${lv.id}`);
     }
-    start = finId;
   }
 });
 
-test('два уровня по десять раундов: номера, границы и последний раунд с письмом', () => {
-  assert.equal(LEVELS.length, 2, 'уровней два');
-  assert.equal(ROUNDS_PER_LEVEL, 10, 'в уровне десять раундов');
-  assert.equal(ROUNDS.length, LEVELS.length * ROUNDS_PER_LEVEL, 'раундов — уровни × десять');
+test('уровни: у каждого своё число раундов, номера идут подряд, письмо — после последнего', () => {
+  assert.equal(ROUNDS_PER_LEVEL, 10, 'по умолчанию в уровне десять раундов');
+  assert.equal(ROUNDS.length, TOTAL_ROUNDS, 'раундов — сумма по уровням');
+  let expectedFirst = 1;
   LEVELS.forEach((lv, i) => {
     assert.equal(lv.id, i + 1, 'уровни идут по порядку');
     assert.ok(lv.name && lv.about, `у уровня ${lv.id} нет названия или описания`);
+    const count = roundsInLevel(lv.id);
+    assert.ok(count >= 5 && count <= 12, `в уровне ${lv.id} странное число раундов — ${count}`);
     const rounds = roundsOf(lv.id);
-    assert.equal(rounds.length, ROUNDS_PER_LEVEL, `в уровне ${lv.id} должно быть десять раундов`);
-    assert.deepEqual(rounds.map((r) => r.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `номера раундов уровня ${lv.id}`);
-    assert.deepEqual(rounds.map((r) => r.id), rounds.map((r, k) => i * ROUNDS_PER_LEVEL + k + 1), 'раунды уровня идут подряд');
-    assert.deepEqual(rounds.map((r) => !!r.finale), [...Array(9).fill(false), true], `письмо — только после десятого раунда уровня ${lv.id}`);
+    assert.equal(rounds.length, count, `в уровне ${lv.id} должно быть ${count} раундов`);
+    assert.deepEqual(rounds.map((r) => r.no), [...Array(count).keys()].map((k) => k + 1), `номера раундов уровня ${lv.id}`);
+    assert.deepEqual(rounds.map((r) => r.id), [...Array(count).keys()].map((k) => expectedFirst + k), 'раунды уровня идут подряд');
+    assert.equal(firstRoundOf(lv.id), expectedFirst, `первый раунд уровня ${lv.id}`);
+    assert.deepEqual(rounds.map((r) => !!r.finale), [...Array(count - 1).fill(false), true], `письмо — только после последнего раунда уровня ${lv.id}`);
+    expectedFirst += count;
   });
+  if (LEVELS.length >= 3) {
+    assert.equal(roundsInLevel(3), 8, 'в третьем уровне восемь раундов');
+    assert.deepEqual(roundsOf(3).map((r) => r.id), [21, 22, 23, 24, 25, 26, 27, 28], 'третий уровень — раунды 21–28');
+  }
 });
 
 test('цвета меню и подсказок заданы для каждого мира', () => {
@@ -218,9 +231,9 @@ test('config.js: реплики Мии и фото к запискам указ�
   }
 });
 
-test('config.js: 20 записок — по одной после каждого раунда, 2 письма — по одному в конце уровня', () => {
-  assert.equal(CONFIG.notes.length, 20, 'записок должно быть двадцать');
-  assert.equal(CONFIG.letters.length, 2, 'писем должно быть два');
+test('config.js: записка после каждого раунда, письмо в конце каждого уровня', () => {
+  assert.equal(CONFIG.notes.length, ROUNDS.length, 'записка — после каждого раунда');
+  assert.equal(CONFIG.letters.length, LEVELS.length, 'письмо — в конце каждого уровня');
   assert.deepEqual(CONFIG.notes.map((n) => n.round), ROUNDS.map((r) => r.id), 'записки идут по порядку раундов, по одной на раунд');
   for (const n of CONFIG.notes) {
     assert.ok(n.title && n.title.trim() && n.text && n.text.trim(), `пустая записка раунда ${n.round}`);
@@ -567,6 +580,7 @@ test('второй уровень: каждая опасность появля�
 /* ---------- сохранение ---------- */
 
 const { save, SAVE_EPOCH } = await import('../assets/js/storage.js');
+const beachMod = await import('../assets/js/game/beach.js');
 
 test('сохранение: раунды открываются по очереди', () => {
   save.reset();
@@ -603,10 +617,65 @@ test('сохранение переживает перезагрузку стр�
   assert.ok(raw.skins.includes('hood') && raw.skins.includes('super'));
 });
 
+test('пляжный гардероб: купить, надеть, снять; купальник не снимается', () => {
+  save.reset();
+  save.addHearts(200);
+  const { BEACH_ITEMS } = beachMod;
+  // купить купальник — он сразу надет
+  assert.equal(save.buyBeachItem('swim-coral', 30), true);
+  assert.equal(save.data.beach.swim, 'swim-coral');
+  assert.equal(save.data.hearts, 170);
+  // повторная покупка не списывает сердечки второй раз
+  assert.equal(save.buyBeachItem('swim-coral', 30), false);
+  assert.equal(save.data.hearts, 170);
+  // панамку можно надеть и снять
+  assert.equal(save.buyBeachItem('hat-straw', 35), true);
+  assert.equal(save.data.beach.hat, 'hat-straw');
+  assert.equal(save.wearBeachItem('hat', null), true);
+  assert.equal(save.data.beach.hat, null);
+  // купальник снять нельзя: иначе Мия осталась бы без купальника на пляже
+  assert.equal(save.wearBeachItem('swim', null), false);
+  assert.equal(save.data.beach.swim, 'swim-coral');
+  // надеть можно только купленное и только в свой слот
+  assert.equal(save.wearBeachItem('glasses', 'glasses-cat'), false);
+  assert.equal(save.wearBeachItem('hat', 'swim-lime'), false);
+  assert.equal(save.data.beach.glasses, null);
+  // у каждой вещи свой слот, цена — целое число, id не повторяются
+  assert.equal(new Set(BEACH_ITEMS.map((i) => i.id)).size, BEACH_ITEMS.length, 'id вещей повторяются');
+  for (const it of BEACH_ITEMS) assert.ok(it.slot && it.price > 0 && it.name, `у вещи ${it.id} что-то не заполнено`);
+  for (const slot of ['swim', 'hat', 'glasses', 'trinket']) assert.ok(BEACH_ITEMS.some((i) => i.slot === slot), `слот ${slot} пуст`);
+});
+
 // Свежая копия модуля читает хранилище заново — так проверяется «следующий запуск».
 let copy = 0;
 const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++copy}`)).save;
 
+{
+  // Проверка синхронная: test() не ждёт промисов, поэтому «следующий запуск» делаем явным импортом
+  // и проверяем в том же тике, пока другие тесты не переписали хранилище.
+  save.reset();
+  save.addHearts(300);
+  save.buyBeachItem('swim-lime', 30);
+  save.buyBeachItem('glasses-sport', 50);
+  const raw = JSON.parse(store.get('flappykitty.save.v1'));
+  test('пляжный гардероб: покупки лежат в сохранении', () => {
+    assert.deepEqual(raw.beach, { swim: 'swim-lime', hat: null, glasses: 'glasses-sport', trinket: null });
+    assert.deepEqual(raw.beachItems.sort(), ['glasses-sport', 'swim-lime']);
+  });
+
+  // чужие id, вещь не из своего слота и некупленная вещь в записи не оживают
+  store.set('flappykitty.save.v1', JSON.stringify({
+    epoch: SAVE_EPOCH,
+    levels: { 1: { done: true, stars: 3 } }, // прогресс есть: запись не выглядит пустой
+    beachItems: ['hat-bucket', 'нет-такой', 42],
+    beach: { swim: 'hat-bucket', hat: 'hat-bucket', glasses: null, trinket: 'trinket-krathong' },
+  }));
+  const next = await freshSave();
+  test('пляжный гардероб: мусор из записи выбрасывается', () => {
+    assert.deepEqual(next.data.beach, { swim: null, hat: 'hat-bucket', glasses: null, trinket: null }, 'надето только купленное и только в свой слот');
+    assert.deepEqual(next.data.beachItems, ['hat-bucket'], 'незнакомые вещи выброшены');
+  });
+}
 {
   store.set('flappykitty.save.v1', '{"hearts": 12, "lev');
   const s = await freshSave();
@@ -741,7 +810,7 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     const mainSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/main.js'), 'utf8');
     const audioSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
     const roots = audioSrc.slice(audioSrc.indexOf('const ROOTS'), audioSrc.indexOf('};', audioSrc.indexOf('const ROOTS')));
-    const known = new Set([...roots.matchAll(/([a-z]+):\s*-?\d/g)].map((m) => m[1]));
+    const known = new Set([...roots.matchAll(/([a-z0-9]+):\s*-?\d/g)].map((m) => m[1]));
     // Проверяем не только объявление letterTheme, но и место вызова: сломать можно и там.
     // следующий function после openEnvelope — чтобы нарезка не зависела от порядка функций в файле
     const start = mainSrc.indexOf('function openEnvelope');
@@ -753,12 +822,12 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     assert.ok(call, 'конверт должен задавать тему музыки письма');
     assert.match(call[1], /letterTheme\(/, 'тему письма выбирает letterTheme(), а не строка на месте');
     const fn = mainSrc.slice(mainSrc.indexOf('function letterTheme'), mainSrc.indexOf('/** Наполняет листок'));
-    const names = [...fn.matchAll(/'([a-z0-9]+)'/g)].map((m) => m[1]);
+    const names = [...fn.matchAll(/'([a-z0-9]+)'/g)].map((m) => m[1]).filter((n) => n !== 'letter');
     assert.ok(names.length >= 2, 'в letterTheme должно быть по теме на каждое письмо');
     for (const n of names) assert.ok(known.has(n), `тема письма «${n}» не описана в audio.js`);
     // и у каждого письма тема своя, иначе у второго письма музыки не будет вовсе
     assert.equal(new Set(names).size, names.length, 'у писем должны быть разные темы музыки');
-    assert.equal((CONFIG.letters || []).length, 2, 'писем должно быть два');
+    assert.equal((CONFIG.letters || []).length, LEVELS.length, 'писем — по одному на уровень');
   });
   test('раунд с ветром предупреждает о нём до порыва', () => {
     const windy = ROUNDS.find((l) => (l.hazards || []).includes('wind'));
