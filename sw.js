@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-9'; // третий уровень «Однажды в Пхукете»: восемь раундов, третий письмо, пляжный гардероб
+const VERSION = 'fk-10'; // пляжный гардероб: вторая полка одежды, beach.js и beach-layers.js
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -35,6 +35,8 @@ const CORE = [
   'assets/js/game/audio.js',
   'assets/js/game/themes.js',
   'assets/js/game/themes-phuket.js',
+  'assets/js/game/beach.js',
+  'assets/js/game/beach-layers.js',
   'assets/fonts/nunito-cyrillic-wght-normal.woff2',
   'assets/fonts/nunito-latin-wght-normal.woff2',
   'assets/fonts/pacifico-latin-400-normal.woff2',

@@ -806,6 +806,90 @@
   color: inherit;
 }
 
+/* ---------- пляжная полка ---------- */
+
+.beach {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 2px dashed rgba(154, 106, 128, 0.35);
+}
+.beach__head h3 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.beach__note,
+.beach__locked {
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+  color: var(--plum-soft);
+}
+.beach__locked {
+  margin: 0;
+  font-weight: 800;
+}
+.beach__slot + .beach__slot {
+  margin-top: 14px;
+}
+.beach__slot h4 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--plum-soft);
+}
+.beach__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beach__item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 8px 12px;
+  text-align: center;
+  background: var(--cream);
+  border: var(--line);
+  border-radius: 16px;
+}
+.beach__item.is-on {
+  background: var(--blush);
+  box-shadow: inset 0 0 0 3px var(--rose);
+}
+.beach__item.is-locked .beach__art {
+  opacity: 0.6;
+}
+.beach__art {
+  width: 72px;
+  height: 72px;
+}
+.beach__name {
+  font-size: 0.875rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.beach__item .btn {
+  margin-top: 4px;
+  min-height: 38px;
+  padding: 0.25em 0.8em;
+  font-size: 0.9rem;
+}
+.beach__item .btn .icon {
+  color: var(--rose);
+}
+.beach__item .btn[disabled] .icon {
+  color: inherit;
+}
+.beach__slot.is-locked .beach__row {
+  display: none;
+}
+.beach__slot.is-locked h4 {
+  opacity: 0.55;
+}
+
 /* ---------- итог ---------- */
 
 .stars {

@@ -951,6 +951,55 @@ await test('гардероб: покупка, переодевание, нехв
   equal((await stored(page)).skins, ['super', 'hood'], 'покупка пережила перезагрузку');
 });
 
+await test('пляжная полка: закрыта до третьего уровня, потом покупка, надевание и снятие', async (track) => {
+  // до третьего уровня полки нет: гардероб не должен спойлерить Пхукет
+  const closed = track(await game({ save: { hearts: 200, totalHearts: 200, plays: 3 } }));
+  await closed.click('#btnWardrobe');
+  await waitScreen(closed, 'wardrobe');
+  equal(await closed.evaluate(() => document.getElementById('beach').hidden), false, 'полка «Пляж» видна в гардеробе');
+  equal(await closed.evaluate(() => document.getElementById('beachLocked').hidden), false, 'до третьего уровня полка заперта');
+  equal(await closed.evaluate(() => document.querySelectorAll('#beachList .beach__row .beach__item').length), 0, 'пока полка заперта, вещей не видно');
+  equal(await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__slot h4')].map((h) => h.textContent)), ['Купальник', 'Панамка', 'Очки', 'Аксессуар'], 'четыре полки');
+  const closedSave = await stored(closed);
+  equal([closedSave.beach, closedSave.beachItems], [{ swim: null, hat: null, glasses: null, trinket: null }, []], 'в сохранении пустой набор');
+  await closed.close();
+
+  // третий уровень открыт: покупаем купальник и панамку
+  const levels = {};
+  for (let i = 1; i <= PER * 2; i++) levels[i] = { done: true, stars: 3, hearts: 20 };
+  const page = track(await game({ save: { rounds: PER * 2, levels, notes: upTo(PER * 2), hearts: 300, totalHearts: 300, plays: 9 } }));
+  await page.click('#btnWardrobe');
+  await waitScreen(page, 'wardrobe');
+  equal(await page.evaluate(() => document.getElementById('beachLocked').hidden), true, 'после второго уровня полка открыта');
+  const items = await page.evaluate(() => [...document.querySelectorAll('#beachList .beach__item')].map((li) => `${li.dataset.item}:${li.querySelector('.btn').textContent.trim()}`));
+  equal(items.length, 11, 'одиннадцать вещей на полке');
+  assert(items.includes('swim-coral:30') && items.includes('hat-straw:35'), `цены на кнопках: ${items.join(' ')}`);
+  // покупка купальника: он сразу надет, и в игре тоже
+  await page.click('#beachList .beach__item[data-item="swim-coral"] .btn');
+  await page.waitForFunction(() => document.querySelector('#beachList .beach__item[data-item="swim-coral"]').classList.contains('is-on'));
+  let d = await stored(page);
+  equal([d.hearts, d.beach.swim, d.beachItems], [270, 'swim-coral', ['swim-coral']], 'после покупки купальника');
+  equal(await page.evaluate(() => window.__fk.renderer.beach.swim), 'swim-coral', 'купальник сразу на Мие');
+  // панамку можно купить, надеть и снять
+  await page.click('#beachList .beach__item[data-item="hat-straw"] .btn');
+  await page.waitForFunction(() => document.querySelector('#beachList .beach__item[data-item="hat-straw"] .btn').textContent.trim() === 'Снять');
+  d = await stored(page);
+  equal([d.hearts, d.beach.hat], [235, 'hat-straw'], 'панамка надета');
+  await page.click('#beachList .beach__item[data-item="hat-straw"] .btn');
+  await page.waitForFunction(() => document.querySelector('#beachList .beach__item[data-item="hat-straw"] .btn').textContent.trim() === 'Надеть');
+  d = await stored(page);
+  equal([d.hearts, d.beach.hat], [235, null], 'панамку сняли, сердечки не вернулись');
+  // купальник снять нельзя — иначе Мия окажется на пляже без купальника
+  equal(await page.evaluate(() => document.querySelector('#beachList .beach__item[data-item="swim-coral"] .btn').textContent.trim()), 'Надето', 'у надетого купальника нет кнопки «Снять»');
+  // набор переживает перезагрузку и остаётся на Мие в полёте
+  await page.reload({ waitUntil: 'networkidle0' });
+  await waitScreen(page, 'menu');
+  equal(await page.evaluate(() => window.__fk.renderer.beach), { swim: 'swim-coral', hat: null, glasses: null, trinket: null }, 'набор надет после перезагрузки');
+  await page.evaluate((id) => window.__fk.startRound(id), PER * 2 + 1);
+  await waitScreen(page, 'intro');
+  equal(await page.evaluate(() => window.__fk.renderer.beach.swim), 'swim-coral', 'купальник виден в полёте');
+});
+
 await test('звук: кнопка в меню выключает всё, настройка запоминается', async (track) => {
   const page = track(await game());
   equal(await page.evaluate(() => document.getElementById('btnMute').getAttribute('aria-pressed')), 'false', 'по умолчанию звук включён');

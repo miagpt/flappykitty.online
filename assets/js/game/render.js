@@ -2,6 +2,8 @@
 
 import { WORLD, POWERUPS } from './levels.js';
 import { THEMES, hash, heartPath, rr } from './themes.js';
+import { BEACH_ITEMS } from './beach.js';
+import { drawBeachWear } from './beach-layers.js';
 
 const G = WORLD.GROUND;
 const TAU = Math.PI * 2;
@@ -64,6 +66,7 @@ export class Renderer {
     this.offY = 0;
     this.skin = null;
     this.sticker = null;
+    this.beach = null; // { swim, hat, glasses, trinket } — что надето из пляжного набора
     this.finishLabel = '';
     this.reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
@@ -112,6 +115,23 @@ export class Renderer {
   setSkin(skin, img) {
     this.skin = skin;
     this.sticker = makeSticker(img, skin.w);
+    this.wear = null; // холст вещей подгоняется под новый стикер при следующем кадре
+  }
+
+  /** Пляжный набор: вещи рисуются поверх облика, но внутри его силуэта. */
+  setBeach(beach) {
+    this.beach = beach || null;
+  }
+
+  /** Холст для вещей: того же размера, что и стикер Мии. Пересоздаётся только при смене размера. */
+  wearLayer(w, h) {
+    if (!this.wear || this.wear.canvas.width !== w || this.wear.canvas.height !== h) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      this.wear = { canvas, ctx: canvas.getContext('2d') };
+    }
+    return this.wear;
   }
 
   /* ---------- эффекты по событиям симуляции ---------- */
@@ -1662,6 +1682,29 @@ export class Renderer {
     wing(ctx, wxp, wyp, ws, 0.25 + idle - flap * 1.25, '#FFFFFF');
 
     ctx.drawImage(st.canvas, -sk.ax * w - padW, -sk.ay * h - padW, w + padW * 2, h + padW * 2);
+
+    // Пляжный набор: рисуем вещи в координатах «центр головы = (0,0)» на отдельном холсте
+    // и вырезаем силуэтом Мии, иначе они висели бы в воздухе рядом с ней.
+    // Крылья и хитбокс остаются прежними — вещи ничего не меняют в правилах.
+    if (this.beach && this.beach.swim) {
+      const wear = this.wearLayer(st.canvas.width, st.canvas.height);
+      const wctx = wear.ctx;
+      wctx.clearRect(0, 0, wear.canvas.width, wear.canvas.height);
+      // Стикер нарисован втрое крупнее мира (px = w · 3), поэтому и координаты вещей — в пикселях картинки.
+      const px = Math.ceil(sk.w * 3);
+      const ppx = Math.ceil(px * 0.04);
+      wctx.save();
+      // в холсте стикера голова Мии стоит в (ppx + ax·px, ppx + ay·hPx)
+      wctx.translate(ppx + sk.ax * px, ppx + sk.ay * (px * st.ratio));
+      wctx.scale(px, px * st.ratio);
+      drawBeachWear(wctx, this.beach, BEACH_ITEMS);
+      wctx.restore();
+      // остаётся только то, что попало на силуэт
+      wctx.globalCompositeOperation = 'destination-in';
+      wctx.drawImage(st.canvas, 0, 0);
+      wctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(wear.canvas, -sk.ax * w - padW, -sk.ay * h - padW, w + padW * 2, h + padW * 2);
+    }
 
     if (sim.shield) {
       ctx.globalAlpha = 1;

@@ -580,6 +580,7 @@ test('второй уровень: каждая опасность появля�
 /* ---------- сохранение ---------- */
 
 const { save, SAVE_EPOCH } = await import('../assets/js/storage.js');
+const beachMod = await import('../assets/js/game/beach.js');
 
 test('сохранение: раунды открываются по очереди', () => {
   save.reset();
@@ -616,10 +617,65 @@ test('сохранение переживает перезагрузку стр�
   assert.ok(raw.skins.includes('hood') && raw.skins.includes('super'));
 });
 
+test('пляжный гардероб: купить, надеть, снять; купальник не снимается', () => {
+  save.reset();
+  save.addHearts(200);
+  const { BEACH_ITEMS } = beachMod;
+  // купить купальник — он сразу надет
+  assert.equal(save.buyBeachItem('swim-coral', 30), true);
+  assert.equal(save.data.beach.swim, 'swim-coral');
+  assert.equal(save.data.hearts, 170);
+  // повторная покупка не списывает сердечки второй раз
+  assert.equal(save.buyBeachItem('swim-coral', 30), false);
+  assert.equal(save.data.hearts, 170);
+  // панамку можно надеть и снять
+  assert.equal(save.buyBeachItem('hat-straw', 35), true);
+  assert.equal(save.data.beach.hat, 'hat-straw');
+  assert.equal(save.wearBeachItem('hat', null), true);
+  assert.equal(save.data.beach.hat, null);
+  // купальник снять нельзя: иначе Мия осталась бы без купальника на пляже
+  assert.equal(save.wearBeachItem('swim', null), false);
+  assert.equal(save.data.beach.swim, 'swim-coral');
+  // надеть можно только купленное и только в свой слот
+  assert.equal(save.wearBeachItem('glasses', 'glasses-cat'), false);
+  assert.equal(save.wearBeachItem('hat', 'swim-lime'), false);
+  assert.equal(save.data.beach.glasses, null);
+  // у каждой вещи свой слот, цена — целое число, id не повторяются
+  assert.equal(new Set(BEACH_ITEMS.map((i) => i.id)).size, BEACH_ITEMS.length, 'id вещей повторяются');
+  for (const it of BEACH_ITEMS) assert.ok(it.slot && it.price > 0 && it.name, `у вещи ${it.id} что-то не заполнено`);
+  for (const slot of ['swim', 'hat', 'glasses', 'trinket']) assert.ok(BEACH_ITEMS.some((i) => i.slot === slot), `слот ${slot} пуст`);
+});
+
 // Свежая копия модуля читает хранилище заново — так проверяется «следующий запуск».
 let copy = 0;
 const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++copy}`)).save;
 
+{
+  // Проверка синхронная: test() не ждёт промисов, поэтому «следующий запуск» делаем явным импортом
+  // и проверяем в том же тике, пока другие тесты не переписали хранилище.
+  save.reset();
+  save.addHearts(300);
+  save.buyBeachItem('swim-lime', 30);
+  save.buyBeachItem('glasses-sport', 50);
+  const raw = JSON.parse(store.get('flappykitty.save.v1'));
+  test('пляжный гардероб: покупки лежат в сохранении', () => {
+    assert.deepEqual(raw.beach, { swim: 'swim-lime', hat: null, glasses: 'glasses-sport', trinket: null });
+    assert.deepEqual(raw.beachItems.sort(), ['glasses-sport', 'swim-lime']);
+  });
+
+  // чужие id, вещь не из своего слота и некупленная вещь в записи не оживают
+  store.set('flappykitty.save.v1', JSON.stringify({
+    epoch: SAVE_EPOCH,
+    levels: { 1: { done: true, stars: 3 } }, // прогресс есть: запись не выглядит пустой
+    beachItems: ['hat-bucket', 'нет-такой', 42],
+    beach: { swim: 'hat-bucket', hat: 'hat-bucket', glasses: null, trinket: 'trinket-krathong' },
+  }));
+  const next = await freshSave();
+  test('пляжный гардероб: мусор из записи выбрасывается', () => {
+    assert.deepEqual(next.data.beach, { swim: null, hat: 'hat-bucket', glasses: null, trinket: null }, 'надето только купленное и только в свой слот');
+    assert.deepEqual(next.data.beachItems, ['hat-bucket'], 'незнакомые вещи выброшены');
+  });
+}
 {
   store.set('flappykitty.save.v1', '{"hearts": 12, "lev');
   const s = await freshSave();

@@ -3,6 +3,8 @@
 import { CONFIG, setSignature, isBirthday } from '../config.js';
 import { save } from '../storage.js';
 import { LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
+import { BEACH_SLOTS, BEACH_ITEMS, beachItemsOf } from './beach.js';
+import { drawBeachWear } from './beach-layers.js';
 import { Sim } from './sim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
@@ -62,6 +64,7 @@ async function applySkin(id) {
   const skin = SKINS.find((s) => s.id === id) || SKINS[0];
   if (!images[skin.id]) images[skin.id] = await loadImage(skin.src);
   renderer.setSkin(skin, images[skin.id]);
+  renderer.setBeach(save.data.beach);
 }
 
 async function boot() {
@@ -135,7 +138,7 @@ function go(name) {
     placeMenuMia(); // после refreshMenu: строка с рекордом меняет высоту блока кнопок
   }
   if (name === 'levels') renderLevels();
-  if (name === 'wardrobe') renderSkins();
+  if (name === 'wardrobe') { renderSkins(); renderBeach(); }
   if (musicStarted) {
     if (name === 'pause') sound.stopMusic();
     else sound.startMusic();
@@ -367,9 +370,109 @@ function endlessWorlds() {
   return ROUNDS.filter((r) => r.level === 1 || DEV || save.isRoundOpen(firstRoundOf(r.level))).map((r) => r.theme);
 }
 
+/** Пляжная полка открывается вместе с третьим уровнем: до него гардероб спойлерит сюжет. */
+function beachOpen() {
+  return DEV || save.isRoundOpen(firstRoundOf(3));
+}
+
+/** Превью вещи: рисуем её тем же кодом, что и на Мие, но без картинки облика —
+    так на экране видно ровно то, что наденется. */
+function beachPreview(item) {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  c.className = 'beach__art';
+  const ctx = c.getContext('2d');
+  // вещь нарисована в координатах Мии (0..1 по её росту) — здесь показываем её крупно и по центру
+  ctx.translate(48, item.slot === 'hat' ? 84 : 52);
+  ctx.scale(104, 104);
+  const one = { ...save.data.beach, [item.slot]: item.id };
+  drawBeachWear(ctx, one, BEACH_ITEMS);
+  return c;
+}
+
+function renderBeach() {
+  const box = $('#beach');
+  if (!box) return;
+  const d = save.data;
+  const open = beachOpen();
+  $('#beachLocked').hidden = open;
+  box.hidden = false;
+  const list = $('#beachList');
+  list.innerHTML = '';
+  for (const slot of BEACH_SLOTS) {
+    const sec = document.createElement('section');
+    sec.className = 'beach__slot' + (open ? '' : ' is-locked');
+    sec.dataset.slot = slot.id;
+    const head = document.createElement('h4');
+    head.textContent = slot.name;
+    sec.appendChild(head);
+    const row = document.createElement('ul');
+    row.className = 'beach__row';
+    for (const item of beachItemsOf(slot.id)) {
+      const owned = d.beachItems.includes(item.id);
+      const worn = d.beach[slot.id] === item.id;
+      const li = document.createElement('li');
+      li.className = 'beach__item' + (worn ? ' is-on' : '') + (owned ? '' : ' is-locked');
+      li.dataset.item = item.id;
+      li.appendChild(beachPreview(item));
+      const name = document.createElement('span');
+      name.className = 'beach__name';
+      name.textContent = item.name;
+      li.appendChild(name);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn--small ' + (worn ? 'btn--gold' : owned ? 'btn--ghost' : 'btn--ghost');
+      if (!open) {
+        b.textContent = 'Скоро';
+        b.disabled = true;
+      } else if (worn) {
+        if (slot.required) {
+          b.textContent = 'Надето';
+          b.disabled = true;
+        } else {
+          b.textContent = 'Снять';
+          b.addEventListener('click', () => {
+            save.wearBeachItem(slot.id, null);
+            renderer.setBeach(save.data.beach);
+            sound.play('click');
+            renderSkins();
+          });
+        }
+      } else if (owned) {
+        b.textContent = 'Надеть';
+        b.addEventListener('click', () => {
+          save.wearBeachItem(slot.id, item.id);
+          renderer.setBeach(save.data.beach);
+          sound.play('meow');
+          renderSkins();
+        });
+      } else {
+        b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>${item.price}`;
+        b.setAttribute('aria-label', `Купить «${item.name}» за ${item.price} сердечек`);
+        if (d.hearts < item.price) {
+          b.disabled = true;
+          name.textContent = `${item.name} · не хватает ${item.price - d.hearts}`;
+        }
+        b.addEventListener('click', () => {
+          if (!save.buyBeachItem(item.id, item.price)) return sound.play('nope');
+          renderer.setBeach(save.data.beach);
+          sound.play('buy');
+          renderSkins();
+        });
+      }
+      li.appendChild(b);
+      row.appendChild(li);
+    }
+    sec.appendChild(row);
+    list.appendChild(sec);
+  }
+}
+
 function renderSkins() {
   const d = save.data;
   $$('[data-wallet]').forEach((e) => (e.textContent = d.hearts));
+  renderBeach(); // полка и облики показывают один и тот же кошелёк, поэтому обновляются вместе
   const list = $('#skinList');
   list.innerHTML = '';
   for (const s of SKINS) {
