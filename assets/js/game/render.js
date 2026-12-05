@@ -9,6 +9,38 @@ const lerp = (a, b, f) => a + (b - a) * f;
 const FONT = 'Nunito, system-ui, sans-serif';
 const BALLOON_COLORS = ['#F58CA5', '#F4C97B', '#9CC7E8', '#C9A7E8'];
 
+/** Самолёт сбоку для третьего уровня: нос смотрит вправо. */
+function planeShape(ctx, x, y, L, body, trim, fin) {
+  const H = L * 0.17;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fin;
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.34, -H * 0.3);
+  ctx.lineTo(-L * 0.48, -H * 2.3);
+  ctx.lineTo(-L * 0.36, -H * 2.3);
+  ctx.lineTo(-L * 0.2, -H * 0.3);
+  ctx.fill();
+  ctx.fillStyle = trim;
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.05, -H * 0.2);
+  ctx.lineTo(-L * 0.3, -H * 1.7);
+  ctx.lineTo(-L * 0.16, -H * 1.7);
+  ctx.lineTo(L * 0.14, -H * 0.2);
+  ctx.fill();
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, L * 0.5, H, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = fin;
+  ctx.beginPath();
+  ctx.ellipse(L * 0.28, -H * 0.12, L * 0.1, H * 0.34, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  for (let k = 0; k < 5; k++) ctx.fillRect(-L * 0.2 + k * L * 0.09, -H * 0.16, L * 0.03, H * 0.22);
+  ctx.restore();
+}
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -163,6 +195,50 @@ export class Renderer {
       case 'splash':
         this.burst(sx, G - 4, 4, ['#8FD3F4', '#D6F0FF'], 120, 'spark');
         break;
+      case 'planeWarn':
+        this.text(mx, my - 60, 'Самолёт!', '#7A5A3A');
+        break;
+      case 'plane':
+        this.addTrauma(0.35);
+        break;
+      case 'drone':
+        this.burst(sx, sy, 5, ['#FF5C5C', '#FFFFFF'], 120, 'spark');
+        break;
+      case 'monkey':
+        this.text(sx, sy - 30, 'Ух!', '#6B4A30');
+        break;
+      case 'crab':
+        this.burst(sx, G - 10, 5, ['#E0623F', '#FFE3C0'], 130, 'puff');
+        break;
+      case 'fireworkWarn':
+        this.text(mx, my - 60, 'Залп!', '#FFB43A');
+        break;
+      case 'firework':
+        this.flash = 0.3;
+        this.flashColor = '255,226,160';
+        this.addTrauma(0.25);
+        break;
+      case 'rip':
+        this.text(mx, my + 52, 'Течение!', '#3E6A58');
+        break;
+      case 'swirl':
+        this.text(mx, my - 56, 'Вертушка!', '#FFFFFF');
+        break;
+      case 'jetski':
+        this.burst(sx, sy, 6, ['#FFFFFF', '#8FD3F4'], 150, 'puff');
+        break;
+      case 'coconut':
+        this.burst(sx, sy, 9, ['#8A6242', '#F4E6D0', '#FFFFFF'], 190, 'spark');
+        this.text(sx, sy - 22, '+3', '#8A6242');
+        break;
+      case 'mango':
+        this.burst(sx, sy, 9, ['#FFB43A', '#FF7B54', '#FFFFFF'], 190, 'spark');
+        this.text(sx, sy - 22, '+2', '#FF7B54');
+        break;
+      case 'shell':
+        this.ring(sx, sy, '#F4A8C0');
+        this.text(sx, sy - 22, 'Ракушка!', '#E29BB4');
+        break;
       case 'theme':
         this.flash = 0.6;
         this.flashColor = '255,255,255';
@@ -294,6 +370,9 @@ export class Renderer {
       const bob = Math.sin(t * 4 + it.x * 0.02) * 3.5;
       if (it.type === 'heart') this.heart(x, it.y + bob, 12 + Math.sin(t * 6 + it.x * 0.05) * 1.2);
       else if (it.type === 'fish') this.fish(x, it.y + bob, t);
+      else if (it.type === 'coconut') this.coconut(x, it.y + bob, t);
+      else if (it.type === 'mango') this.mango(x, it.y + bob, t);
+      else if (it.type === 'shell') this.shell(x, it.y + bob, t);
       else this.powerup(x, it.y + bob, it.type, t);
     }
 
@@ -319,6 +398,20 @@ export class Renderer {
       else if (h.type === 'ember') this.ember(x, h, t);
       else if (h.type === 'steam') this.steam(x, h, t);
       else if (h.type === 'lightning') this.bolt(x, h, t);
+      // ---- третий уровень: Пхукет ----
+      else if (h.type === 'plane') this.plane(x, h, t);
+      else if (h.type === 'jet') this.jet(x, h, t);
+      else if (h.type === 'drone') this.drone(x, h, t);
+      else if (h.type === 'umbrella') this.beachUmbrella(x, h, t);
+      else if (h.type === 'jetski') this.jetski(x, h, t);
+      else if (h.type === 'monkey') this.monkey(x, h, t);
+      else if (h.type === 'jelly') this.jelly(x, h, t);
+      else if (h.type === 'rip') this.rip(x, h, t);
+      else if (h.type === 'crab') this.crab(x, h, t);
+      else if (h.type === 'firecracker') this.firecracker(x, h, t);
+      else if (h.type === 'lantern') this.lantern(x, h, t);
+      else if (h.type === 'firework') this.firework(x, h, t);
+      else if (h.type === 'swirl') this.swirl(x, h, t);
     }
 
     // след
@@ -458,6 +551,32 @@ export class Renderer {
           ctx.fillStyle = `rgba(255,214,234,${al})`;
           ctx.beginPath();
           ctx.arc(x, y, 1.4 + c * 1.4, 0, TAU);
+          ctx.fill();
+          break;
+        }
+        case 'spray': {
+          // брызги прибоя: мелкие белые капли поднимаются и опадают у самой воды
+          const ph = mod(t * 0.6 + a, 1);
+          x = mod(a * span - scroll * 0.5, span) - 30;
+          y = G - 14 - Math.sin(ph * Math.PI) * (26 + c * 30);
+          ctx.fillStyle = `rgba(255,255,255,${0.25 + (1 - ph) * 0.4})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 1.6 + c * 2, 0, TAU);
+          ctx.fill();
+          break;
+        }
+        case 'lanterns': {
+          // небесные фонарики и искры фестиваля
+          x = mod(a * span - scroll * 0.25 + Math.sin(t * 0.6 + i) * 20, span) - 30;
+          y = mod(b * G - t * (12 + c * 16), G);
+          const al = 0.45 + 0.45 * Math.abs(Math.sin(t * 1.1 + i));
+          ctx.fillStyle = `rgba(255,170,110,${al * 0.3})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255,226,160,${al})`;
+          ctx.beginPath();
+          ctx.ellipse(x, y, 3.4 + c * 2, 4.2 + c * 2.4, 0, 0, TAU);
           ctx.fill();
           break;
         }
@@ -1562,6 +1681,530 @@ export class Renderer {
     ctx.restore();
   }
 
+
+  /* ---------- третий уровень: Пхукет ---------- */
+
+  /** Самолёт на глиссаде: посадочные огни, потом сам борт с тенью на песке. */
+  plane(x, h, t) {
+    const ctx = this.ctx;
+    if (h.state === 'idle') return;
+    if (h.state === 'warn') {
+      // посадочные огни: три точки и мягкое сияние — знак, что борт идёт
+      const pulse = 0.5 + 0.5 * Math.sin(t * 14);
+      for (let k = 0; k < 3; k++) {
+        const g = ctx.createRadialGradient(x + 40, 40 + k * 26, 1, x + 40, 40 + k * 26, 24);
+        g.addColorStop(0, `rgba(255,220,140,${0.55 + pulse * 0.4})`);
+        g.addColorStop(1, 'rgba(255,220,140,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + 16, 16 + k * 26, 48, 48);
+      }
+      return;
+    }
+    const L = 168;
+    ctx.save();
+    // тень-предупреждение на полосе
+    ctx.fillStyle = 'rgba(60,50,60,.18)';
+    ctx.beginPath();
+    ctx.ellipse(x + L * 0.2, G - 8, L * 0.42, 12, 0, 0, TAU);
+    ctx.fill();
+    // корпус
+    planeShape(ctx, x + L * 0.3, h.y, L, '#F7F9FC', '#DCE3EA', '#FF6B5A');
+    // мигающий огонёк на крыле
+    const blink = Math.sin(t * 12) > 0 ? 0.9 : 0.2;
+    ctx.fillStyle = `rgba(255,90,80,${blink})`;
+    ctx.beginPath();
+    ctx.arc(x + L * 0.26, h.y - 2, 4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Струя от взлетающего борта: песок и горячий воздух тянут вниз. */
+  jet(x, h, t) {
+    const ctx = this.ctx;
+    const k = h.on ? 1 : 0.35;
+    ctx.save();
+    ctx.globalAlpha = k;
+    for (let i = 0; i < 12; i++) {
+      const f = (t * 0.9 + i / 12) % 1;
+      const px = x + Math.sin(i * 2.1 + t) * 30;
+      const py = h.y - f * 190;
+      ctx.fillStyle = `rgba(255,244,214,${(1 - f) * 0.35})`;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 12 + f * 22, 5 + f * 8, 0, 0, TAU);
+      ctx.fill();
+    }
+    // стрелка вниз: туда тянет
+    ctx.strokeStyle = 'rgba(80,70,60,.5)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 2; i++) {
+      const ax = x - 26 + i * 52;
+      ctx.beginPath();
+      ctx.moveTo(ax, h.y - 120);
+      ctx.lineTo(ax, h.y - 80);
+      ctx.lineTo(ax - 7, h.y - 90);
+      ctx.moveTo(ax, h.y - 80);
+      ctx.lineTo(ax + 7, h.y - 90);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Дрон-съёмка: корпус, четыре винта и красный огонёк. */
+  drone(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.strokeStyle = '#3E4650';
+    ctx.lineWidth = 3;
+    for (const [dx, dy] of [[-18, -12], [18, -12], [-18, 12], [18, 12]]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      // винт — размытый круг
+      ctx.fillStyle = 'rgba(200,210,220,.45)';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, 12, 3.4, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, 12, 3.4, t * 20, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#4A5260';
+    rr(ctx, -11, -8, 22, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = '#252A32';
+    ctx.beginPath();
+    ctx.arc(0, 6, 5, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = Math.sin(t * 9) > 0 ? '#FF5C5C' : 'rgba(255,92,92,.25)';
+    ctx.beginPath();
+    ctx.arc(0, -8, 3.2, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Пляжный зонт катится по песку. */
+  beachUmbrella(x, h, t) {
+    const ctx = this.ctx;
+    const rot = t * 4;
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.fillStyle = 'rgba(120,96,70,.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 20, 28, 6, 0, 0, TAU);
+    ctx.fill();
+    ctx.rotate(rot * 0.25);
+    ctx.fillStyle = '#F58CA5';
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, Math.PI, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#FFF4E8';
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 24, Math.PI + (k * 2 * Math.PI) / 6, Math.PI + ((k * 2 + 1) * Math.PI) / 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#C9B28A';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 26);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Гидроцикл и волна за ним. */
+  jetski(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    // пена
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.5 - i * 0.08})`;
+      ctx.beginPath();
+      ctx.ellipse(18 + i * 14, 8 + Math.sin(t * 8 + i) * 3, 10 - i, 4, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#E8453C';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 11, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(-6, -2, 14, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#3A3A44';
+    ctx.beginPath();
+    ctx.ellipse(4, -8, 8, 6, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Обезьяна с Пхи-Пхи: сидит, качает веткой, прыгает. */
+  monkey(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    if (h.state === 'sit') {
+      // камень
+      ctx.fillStyle = 'rgba(90,110,90,.55)';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 26, 9, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#8A6A50';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 13, 15, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#C9A88A';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 9, 11, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#8A6A50';
+    ctx.beginPath();
+    ctx.arc(0, -12, 10, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-9, -14, 5, 0, TAU);
+    ctx.arc(9, -14, 5, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#3A2A20';
+    ctx.beginPath();
+    ctx.arc(-4, -13, 2, 0, TAU);
+    ctx.arc(4, -13, 2, 0, TAU);
+    ctx.fill();
+    // хвост-крючок
+    ctx.strokeStyle = '#8A6A50';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(10, 8);
+    ctx.quadraticCurveTo(26, 4 + Math.sin(t * 4) * 6, 22, -12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Медуза: купол и щупальца. */
+  jelly(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+    g.addColorStop(0, 'rgba(220,190,255,.85)');
+    g.addColorStop(1, 'rgba(170,140,230,.25)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 13, 0, Math.PI, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(200,170,250,.7)';
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.moveTo(-9 + k * 6, 2);
+      ctx.quadraticCurveTo(-12 + k * 6 + Math.sin(t * 3 + k) * 4, 14, -9 + k * 6, 24 + Math.sin(t * 2 + k) * 3);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.beginPath();
+    ctx.ellipse(-4, -5, 4, 2.6, 0.4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Отливное течение: полоса мутной воды и стрелки «туда». */
+  rip(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    const g = ctx.createLinearGradient(x - h.r, 0, x + h.r, 0);
+    g.addColorStop(0, 'rgba(110,140,120,0)');
+    g.addColorStop(0.5, 'rgba(96,124,108,.5)');
+    g.addColorStop(1, 'rgba(110,140,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - h.r, G - 96, h.r * 2, 96);
+    // пена, которую уносит в море
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    for (let k = 0; k < 6; k++) {
+      const f = (t * 0.5 + k / 6) % 1;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(k * 3 + t) * h.r * 0.5, G - 10 - f * 70, 10 + f * 8, 3, 0, 0, TAU);
+      ctx.fill();
+    }
+    // стрелки вниз-вперёд
+    ctx.strokeStyle = 'rgba(70,90,80,.55)';
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 3; k++) {
+      const ax = x - 40 + k * 40;
+      const ay = G - 160 - (k % 2) * 24;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax + 18, ay + 26);
+      ctx.lineTo(ax + 5, ay + 24);
+      ctx.moveTo(ax + 18, ay + 26);
+      ctx.lineTo(ax + 16, ay + 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Краб: бугорок в песке, потом сам краб с клешнями. */
+  crab(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    if (h.state === 'sit') {
+      ctx.fillStyle = 'rgba(120,98,70,.4)';
+      ctx.beginPath();
+      ctx.arc(0, 6, 12, Math.PI, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#E0623F';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 9, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#E0623F';
+    ctx.lineWidth = 3;
+    for (const s2 of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s2 * 8, -2);
+      ctx.lineTo(s2 * 15, -8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(s2 * 17, -10, 4, 0, TAU);
+      ctx.stroke();
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.moveTo(s2 * 8, 2 + k * 3);
+        ctx.lineTo(s2 * 15, 8 + k * 3);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#2A1A14';
+    ctx.beginPath();
+    ctx.arc(-3, -5, 1.8, 0, TAU);
+    ctx.arc(3, -5, 1.8, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Петарда: красная гильза с искрящимся запалом. */
+  firecracker(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.rotate(Math.sin(t * 9) * 0.6);
+    ctx.fillStyle = '#D6362E';
+    rr(ctx, -10, -5, 20, 10, 3);
+    ctx.fill();
+    ctx.fillStyle = '#FFE08A';
+    ctx.fillRect(-2, -5, 4, 10);
+    ctx.strokeStyle = '#8A7A50';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.quadraticCurveTo(16, -6, 13, -12);
+    ctx.stroke();
+    // искры
+    for (let k = 0; k < 4; k++) {
+      ctx.fillStyle = `rgba(255,214,120,${0.4 + Math.random() * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(13 + Math.random() * 8, -12 - Math.random() * 8, 1.6, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Небесный фонарик: тёплый бумажный купол со свечкой. */
+  lantern(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y + Math.sin(t * 2 + h.phase) * 3);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+    g.addColorStop(0, 'rgba(255,190,110,.5)');
+    g.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-30, -30, 60, 60);
+    ctx.fillStyle = '#FFD9A0';
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.quadraticCurveTo(14, -14, 13, 10);
+    ctx.lineTo(-13, 10);
+    ctx.quadraticCurveTo(-14, -14, 0, -18);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220,150,90,.6)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = '#FFF0C0';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 7, 3, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,196,90,.95)';
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 2.4, 4.2, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Фейерверк: точка прицела, потом залп искр сверху. */
+  firework(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    if (h.state === 'idle') {
+      ctx.restore();
+      return;
+    }
+    if (h.state === 'warn') {
+      const a = 0.4 + 0.4 * Math.sin(t * 16);
+      ctx.strokeStyle = `rgba(255,214,130,${a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, h.y, 16 + Math.sin(t * 8) * 3, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,230,170,${a})`;
+      ctx.beginPath();
+      ctx.arc(x, h.y, 4, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    // залп: искры от точки вверх и в стороны
+    const f = 1 - Math.max(0, h.timer) / 0.5;
+    for (let k = 0; k < 18; k++) {
+      const ang = -Math.PI * 0.9 + (k / 17) * Math.PI * 0.8;
+      const len = 30 + f * 90;
+      ctx.fillStyle = ['#FFD27A', '#FF8FA8', '#FFFFFF', '#9ED9FF'][k % 4];
+      ctx.globalAlpha = 1 - f;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(ang) * len, h.y + Math.sin(ang) * len, 3.2 - f * 1.6, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = `rgba(255,236,190,${1 - f})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, -20);
+    ctx.lineTo(x, h.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Вертушка ветра: спираль и стрелки по кругу. */
+  swirl(x, h, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.globalAlpha = h.on ? 0.85 : 0.4;
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 3;
+    for (let arm = 0; arm < 3; arm++) {
+      ctx.beginPath();
+      for (let k = 0; k <= 26; k++) {
+        const a = (k / 26) * Math.PI * 2.2 + t * h.dir * 1.6 + (arm * TAU) / 3;
+        const r = (k / 26) * 46;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let k = 0; k < 3; k++) {
+      const a = t * h.dir * 1.2 + (k * TAU) / 3;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 54, Math.sin(a) * 54, 3.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Кокос: три сердечка в одной скорлупе. */
+  coconut(x, y, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#8A6242';
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#F4E6D0';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 11, 8, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#6B4A30';
+    for (const dx of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.arc(dx, -8, 1.6, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-10, 1);
+    ctx.lineTo(10, 1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Манго-шейк: стакан с трубочкой и ломтиком манго. */
+  mango(x, y, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath();
+    ctx.moveTo(-10, -12);
+    ctx.lineTo(10, -12);
+    ctx.lineTo(7, 14);
+    ctx.lineTo(-7, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFB43A';
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.lineTo(9, -6);
+    ctx.lineTo(7, 13);
+    ctx.lineTo(-7, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#FF7B54';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(2, -14);
+    ctx.lineTo(8, -26);
+    ctx.stroke();
+    ctx.fillStyle = '#FFD27A';
+    ctx.beginPath();
+    ctx.ellipse(-9, -12, 6, 3.4, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Ракушка: щит на одно попадание. */
+  shell(x, y, t) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#FFE3EC';
+    ctx.beginPath();
+    ctx.moveTo(0, 14);
+    ctx.quadraticCurveTo(-18, 2, -10, -14);
+    ctx.quadraticCurveTo(0, -20, 10, -14);
+    ctx.quadraticCurveTo(18, 2, 0, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#E29BB4';
+    ctx.lineWidth = 1.8;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 13);
+      ctx.lineTo(-12 + k * 6, -13);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawParticles(dt, sim, playing) {
     const ctx = this.ctx;
     const ps = this.particles;
@@ -1689,6 +2332,7 @@ function wing(ctx, x, y, s, angle, color) {
 }
 
 /** Делает из фото-вырезки «наклейку» с белой обводкой — так Мию хорошо видно на любом фоне. */
+
 function makeSticker(img, worldW) {
   const px = Math.ceil(worldW * 3);
   const ratio = img.naturalHeight / img.naturalWidth;

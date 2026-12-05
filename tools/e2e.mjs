@@ -16,12 +16,27 @@ import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf } from '../assets/js/game/le
 import { CONFIG } from '../assets/js/config.js';
 import { SAVE_EPOCH } from '../assets/js/storage.js';
 
-const TOTAL = ROUNDS.length; // раундов в сюжете: два уровня по десять
-const PER = ROUNDS_PER_LEVEL; // раундов в уровне
+const TOTAL = ROUNDS.length; // раундов в сюжете: 10 + 10 + 8
+const PER = ROUNDS_PER_LEVEL; // раундов в первом и втором уровне
+// Третий уровень короче остальных — его длину берём из данных, а не из константы.
+const perLevel = (levelId) => roundsOf(levelId).length;
+const LEVEL_COUNTS = LEVELS.map((l) => perLevel(l.id));
 // На странице записок: записка после каждого раунда и письмо в конце каждого уровня.
 const CARDS = CONFIG.notes.length + (CONFIG.letters || []).length;
 /** «Уровень 2 · раунд 3» — так раунд называется в игре. */
 const roundLabel = (id) => `Уровень ${ROUNDS[id - 1].level} · раунд ${ROUNDS[id - 1].no}`;
+/** Название раунда, как его собирает main.js: финалы называют дорогой к Насте. */
+const roundNameOf = (id) => {
+  const r = ROUNDS[id - 1];
+  if (r.theme === 'love') return `Дорога к ${CONFIG.her.dative}`;
+  if (r.theme === 'dawn') return `Дорога к ${CONFIG.her.dative} · рассвет`;
+  return r.name;
+};
+/** «Уровень 2 · раунд 10 из 10» — счётчик раундов внутри своего уровня. */
+const eyebrowOf = (id) => {
+  const r = ROUNDS[id - 1];
+  return `${roundLabel(id)} из ${perLevel(r.level)} · ворот: ${r.gates}`;
+};
 const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 let puppeteer;
@@ -293,7 +308,7 @@ await test('записки: закрыты до прохождения, откр
   const all = track(await open('love.html', { save: { rounds: TOTAL, notes: upTo(TOTAL), plays: 9 } }));
   equal(await all.evaluate(() => document.querySelectorAll('.note--locked').length), 0, 'после всех раундов открыто всё');
   equal(await text(all, '#noteCount'), `Открыты все ${CARDS}`, 'счётчик');
-  // страница сложена так же, как игра: уровень → десять записок → письмо
+  // страница сложена так же, как игра: уровень → записки по раундам → письмо
   const books = await all.evaluate(() => [...document.querySelectorAll('#notes .notebook')].map((b) => ({
     level: +b.dataset.level,
     title: b.querySelector('h2').textContent,
@@ -301,9 +316,9 @@ await test('записки: закрыты до прохождения, откр
     letters: b.querySelectorAll('.notebook__letter .note--final').length,
     label: (b.querySelector('.notebook__letter .note__no') || {}).textContent,
   })));
-  equal(books, LEVELS.map((l) => ({ level: l.id, title: l.name, notes: PER, letters: 1, label: `Письмо № ${l.id} из ${LEVELS.length}` })), 'на странице два уровня: по десять записок и по письму');
-  equal(await all.evaluate(() => document.querySelectorAll('#notes .notes .note').length), 20, 'записок двадцать');
-  equal(await all.evaluate(() => document.querySelectorAll('#notes .note--final').length), 2, 'писем два');
+  equal(books, LEVELS.map((l) => ({ level: l.id, title: l.name, notes: perLevel(l.id), letters: 1, label: `Письмо № ${l.id} из ${LEVELS.length}` })), 'на странице три уровня: записки по раундам и по письму');
+  equal(await all.evaluate(() => document.querySelectorAll('#notes .notes .note').length), TOTAL, 'записок по одной на раунд');
+  equal(await all.evaluate(() => document.querySelectorAll('#notes .note--final').length), LEVELS.length, 'писем по одному на уровень');
   assert(await visible(all, '.note--final'), 'письмо показано');
 
   const peek = track(await open('love.html?peek=1'));
@@ -441,7 +456,7 @@ await test('повторная победа: записку можно проп�
   await waitScreen(page, 'levels');
   equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level')].map((b) => b.disabled)), upTo(TOTAL).map((id) => id > 2), 'какие раунды открыты');
   equal(await text(page, '#starTotal'), `3/${TOTAL * 3}`, 'счётчик звёзд');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => [s.querySelector('.tier__no').textContent, s.querySelectorAll('.level').length, s.classList.contains('is-locked')])), [['Уровень 1', PER, false], ['Уровень 2', PER, true]], 'на экране два уровня по десять раундов, второй закрыт');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => [s.querySelector('.tier__no').textContent, s.querySelectorAll('.level').length, s.classList.contains('is-locked')])), LEVELS.map((l, i) => [`Уровень ${l.id}`, perLevel(l.id), i > 0]), 'на экране все уровни, следующий закрыт');
   await page.click('#levelList .level[data-round="1"]');
   await waitScreen(page, 'intro');
   await page.click('#btnGo');
@@ -514,12 +529,12 @@ await test('финал первого уровня: записка № 10, пе�
   equal(await text(page, '#btnPlayLabel'), `Уровень 1 · раунд ${PER}`, 'главная кнопка');
   await page.click('#btnLevels');
   await waitScreen(page, 'levels');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => s.classList.contains('is-locked'))), [false, true], 'второй уровень закрыт, пока не пройден десятый раунд первого');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())), [`Письмо — после раунда ${PER}`, `Письмо — после раунда ${PER}`], 'плашки писем');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level__art > span')].map((e) => e.textContent).join(' ')), [...upTo(PER), ...upTo(PER)].join(' '), 'раунды в каждом уровне нумеруются с единицы');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => s.classList.contains('is-locked'))), LEVELS.map((_, i) => i > 0), 'следующие уровни закрыты, пока не пройден последний раунд предыдущего');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())), LEVEL_COUNTS.map((n) => `Письмо — после раунда ${n}`), 'плашки писем');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level__art > span')].map((e) => e.textContent).join(' ')), LEVEL_COUNTS.flatMap((n) => upTo(n)).join(' '), 'раунды в каждом уровне нумеруются с единицы');
   await page.click(`#levelList .level[data-round="${PER}"]`);
   await waitScreen(page, 'intro');
-  equal(await text(page, '#introEyebrow'), `Уровень 1 · раунд ${PER} из ${PER} · ворот: ${ROUNDS[PER - 1].gates}`, 'строка над названием');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(PER), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'десятый раунд пройден');
   await waitScreen(page, 'win');
@@ -537,12 +552,12 @@ await test('финал первого уровня: записка № 10, пе�
   await page.click('#envelope');
   await page.waitForFunction(() => !document.getElementById('letter').hidden, { timeout: 15000 });
   equal(await page.evaluate(() => window.__fk.sound.theme), 'letter', 'у первого письма своя музыка');
-  equal(await text(page, '#noteNo'), 'Письмо № 1 из 2', 'подпись над письмом');
+  equal(await text(page, '#noteNo'), `Письмо № 1 из ${LEVELS.length}`, 'подпись над письмом');
   equal(await text(page, '#noteTitle'), CONFIG.letters[0].title, 'заголовок первого письма');
   equal(await text(page, '#btnNoteNext'), 'Дальше · уровень 2', 'после письма — второй уровень');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'intro');
-  equal(await text(page, '#introEyebrow'), `Уровень 2 · раунд 1 из ${PER} · ворот: ${ROUNDS[PER].gates}`, 'второй уровень начинается с первого раунда');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(PER + 1), 'второй уровень начинается с первого раунда');
   equal(await text(page, '#introName'), ROUNDS[PER].name, 'первый раунд второго уровня');
   const d = await stored(page);
   assert(d.notes.includes(PER) && d.seenNotes.includes(PER), 'записка и письмо первого уровня открыты и прочитаны');
@@ -550,33 +565,39 @@ await test('финал первого уровня: записка № 10, пе�
   await page.close();
   const love = track(await open('love.html', { save: d }));
   equal(await text(love, '#noteCount'), `Открыто ${PER + 1} из ${CARDS}`, 'счётчик записок');
-  equal(await love.evaluate(() => [...document.querySelectorAll('#notes .notebook')].map((b) => b.querySelectorAll('.note--locked').length)), [0, PER + 1], 'первый уровень открыт весь, второй заперт');
+  equal(
+    await love.evaluate(() => [...document.querySelectorAll('#notes .notebook')].map((b) => b.querySelectorAll('.note--locked').length)),
+    [0, perLevel(2) + 1, perLevel(3) + 1],
+    'первый уровень открыт весь, остальные заперты целиком'
+  );
 });
 
-await test('финал второго уровня: записка № 20, потом второе письмо; меню предлагает играть снова', async (track) => {
+await test('финал второго уровня: последняя записка уровня, потом письмо; меню предлагает играть дальше', async (track) => {
   const levels = {};
   for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 };
-  const page = track(await game({ save: { rounds: TOTAL, levels, notes: upTo(TOTAL - 1), seenNotes: upTo(TOTAL - 1), plays: 9 } }));
-  equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
+  // проходим именно письмо второго уровня: раунды 11–19 пройдены, двадцатый — нет
+  const page = track(await game({ save: { rounds: PER * 2, levels, notes: upTo(PER * 2 - 1), seenNotes: upTo(PER * 2 - 1), plays: 9 } }));
+  equal(await text(page, '#btnPlayLabel'), roundLabel(PER * 2), 'главная кнопка ведёт на финал второго уровня');
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
-  assert((await text(page, '#introName')).startsWith('Дорога к'), 'название финального раунда');
-  equal(await text(page, '#introEyebrow'), `Уровень 2 · раунд ${PER} из ${PER} · ворот: ${ROUNDS[TOTAL - 1].gates}`, 'строка над названием');
+  equal(await text(page, '#introName'), roundNameOf(PER * 2 - 1), 'название последнего раунда второго уровня');
+  assert(await page.evaluate(() => window.__fk.sim.finale), 'последний раунд уровня помечен финалом');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(PER * 2 - 1), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
-  equal(await text(page, '#winEyebrow'), `Уровень 2 пройден · Дорога к ${CONFIG.her.dative} · рассвет`, 'строка над победой');
+  equal(await text(page, '#winEyebrow'), `Уровень 2 пройден · ${roundNameOf(PER * 2 - 1)}`, 'строка над победой');
   equal(await text(page, '#btnNoteLabel'), 'Открыть записку и письмо', 'кнопка записки и письма');
   await page.click('#btnNote');
   await waitScreen(page, 'note');
-  // У последнего раунда уровня две ступени. Сначала — обычная записка от Мии (двадцатая), конверта ещё нет.
-  const finNote = CONFIG.notes.find((n) => n.round === TOTAL);
-  assert(finNote && CONFIG.letters.find((l) => l.level === 2), 'у второго уровня должны быть записка № 20 и письмо');
-  equal(await text(page, '#noteNo'), `Записка № ${TOTAL} из ${CONFIG.notes.length}`, 'номер последней записки');
+  // У последнего раунда уровня две ступени. Сначала — обычная записка от Мии, конверта ещё нет.
+  const finNote = CONFIG.notes.find((n) => n.round === PER * 2);
+  assert(finNote && CONFIG.letters.find((l) => l.level === 2), 'у второго уровня должны быть последняя записка и письмо');
+  equal(await text(page, '#noteNo'), `Записка № ${PER * 2} из ${CONFIG.notes.length}`, 'номер последней записки второго уровня');
   equal(await text(page, '#noteTitle'), finNote.title, 'сначала записка Мии');
   assert(!(await visible(page, '#envelope')), 'на первой ступени конверта быть не должно');
   equal(await text(page, '#btnNoteNext'), 'Распечатать письмо', 'кнопка ведёт ко второй ступени');
-  assert(!(await stored(page)).seenNotes.includes(TOTAL), 'пока конверт не вскрыт, раунд не считается прочитанным — иначе письмо можно проскочить');
+  assert(!(await stored(page)).seenNotes.includes(PER * 2), 'пока конверт не вскрыт, раунд не считается прочитанным — иначе письмо можно проскочить');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'note');
   // Вторая ступень: письмо приходит в запечатанном конверте — пока он закрыт, ни текста, ни кнопок не видно
@@ -590,9 +611,9 @@ await test('финал второго уровня: записка № 20, по�
   assert(!(await visible(page, '#envelope')), 'после вскрытия конверт убирается');
   // у каждого письма своя тема: первое — 'letter', второе — 'email' (см. letterTheme в main.js)
   equal(await page.evaluate(() => window.__fk.sound.theme), 'email', 'у второго письма своя музыка');
-  equal(await text(page, '#noteNo'), 'Письмо № 2 из 2', 'подпись над письмом');
+  equal(await text(page, '#noteNo'), `Письмо № 2 из ${LEVELS.length}`, 'подпись над письмом');
   equal(await text(page, '#noteTitle'), CONFIG.letters[1].title, 'заголовок второго письма');
-  assert((await stored(page)).seenNotes.includes(TOTAL), 'вскрытый конверт отмечает раунд прочитанным');
+  assert((await stored(page)).seenNotes.includes(PER * 2), 'вскрытый конверт отмечает раунд прочитанным');
   assert((await text(page, '#noteText')).length > 100, 'текст письма пустой');
   const top = await page.evaluate(() => {
     const scr = document.querySelector('.screen[data-name="note"]');
@@ -619,19 +640,65 @@ await test('финал второго уровня: записка № 20, по�
     return { text: el.textContent, heart: !!el.querySelector('use[href="#i-heart"]'), w: svg ? svg.getBoundingClientRect().width : 0 };
   });
   assert(!/[\u2764\u2665]/.test(sign.text) && sign.heart && sign.w > 8, `сердечко в подписи должно быть нарисованным значком: ${JSON.stringify(sign)}`);
+  equal(await text(page, '#btnNoteNext'), 'Дальше · уровень 3', 'после письма — третий уровень');
+  await page.click('#btnNoteNext');
+  await waitScreen(page, 'intro');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(PER * 2 + 1), 'третий уровень начинается с первого раунда');
+  equal(await text(page, '#introName'), ROUNDS[PER * 2].name, 'первый раунд третьего уровня');
+  equal((await stored(page)).notes, upTo(PER * 2), 'записки второго уровня открыты, третьего — ещё нет');
+  // оба письма на месте: на экране уровней первые два уровня отмечены, третий ещё закрыт
+  await page.evaluate(() => window.__fk.go('levels'));
+  await waitScreen(page, 'levels');
+  equal(
+    await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())),
+    ['Письмо получено', 'Письмо получено', `Письмо — после раунда ${perLevel(3)}`],
+    'письма первых двух уровней получены, третьего — ещё нет'
+  );
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__stars')].map((e) => e.textContent.trim()).length), LEVELS.length, 'у каждого уровня свой счётчик звёзд');
+  await page.evaluate(() => window.__fk.go('menu'));
+  equal(await page.evaluate(() => window.__fk.renderer.fest), false, 'в меню праздник заканчивается');
+  assert(!['letter', 'email', 'letter3'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
+});
+
+await test('финал третьего уровня: последняя записка, третье письмо; меню предлагает играть снова, всё открыто', async (track) => {
+  const levels = {};
+  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 };
+  const page = track(await game({ save: { rounds: TOTAL, levels, notes: upTo(TOTAL - 1), seenNotes: upTo(TOTAL - 1), plays: 9 } }));
+  equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
+  await page.click('#btnPlay');
+  await waitScreen(page, 'intro');
+  equal(await text(page, '#introName'), roundNameOf(TOTAL - 1), 'название последнего раунда');
+  equal(await text(page, '#introEyebrow'), eyebrowOf(TOTAL - 1), 'строка над названием');
+  await page.click('#btnGo');
+  equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
+  await waitScreen(page, 'win');
+  equal(await text(page, '#winEyebrow'), `Уровень 3 пройден · ${roundNameOf(TOTAL - 1)}`, 'строка над победой');
+  await page.click('#btnNote');
+  await waitScreen(page, 'note');
+  equal(await text(page, '#noteNo'), `Записка № ${TOTAL} из ${CONFIG.notes.length}`, 'номер последней записки');
+  await page.click('#btnNoteNext');
+  await waitScreen(page, 'note');
+  await page.click('#envelope');
+  await page.waitForFunction(() => !document.getElementById('letter').hidden, { timeout: 15000 });
+  equal(await page.evaluate(() => window.__fk.sound.theme), 'letter3', 'у третьего письма своя музыка');
+  equal(await text(page, '#noteNo'), `Письмо № ${LEVELS.length} из ${LEVELS.length}`, 'подпись над письмом');
+  equal(await text(page, '#noteTitle'), CONFIG.letters[LEVELS.length - 1].title, 'заголовок третьего письма');
   equal(await text(page, '#btnNoteNext'), 'В меню', 'после письма — в меню');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'menu');
   equal(await text(page, '#btnPlayLabel'), 'Играть снова', 'главная кнопка после финала');
   equal((await stored(page)).notes, upTo(TOTAL), 'все записки открыты');
-  // всё пройдено: на экране уровней оба письма получены, звёзды считаются по уровням
-  await page.click('#btnLevels');
+  await page.evaluate(() => window.__fk.go('levels'));
   await waitScreen(page, 'levels');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())), ['Письмо получено', 'Письмо получено'], 'оба письма отмечены');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__stars')].map((e) => e.textContent.trim()).length), 2, 'у каждого уровня свой счётчик звёзд');
+  equal(
+    await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())),
+    LEVELS.map(() => 'Письмо получено'),
+    'все письма получены'
+  );
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__stars')].map((e) => e.textContent.trim()).length), LEVELS.length, 'у каждого уровня свой счётчик звёзд');
   await page.evaluate(() => window.__fk.go('menu'));
   equal(await page.evaluate(() => window.__fk.renderer.fest), false, 'в меню праздник заканчивается');
-  assert(!['letter', 'email'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
+  assert(!['letter', 'email', 'letter3'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
 });
 
 await test('общий сброс: прогресс, записанный до сброса, обнуляется один раз — в игре и на странице записок', async (track) => {
@@ -670,7 +737,7 @@ await test('общий сброс: прогресс, записанный до �
 
 await test('новые раунды: вступление с подсказкой, своя записка и фото из альбома', async (track) => {
   const page = track(await game({}, '?dev=1'));
-  // все раунды без письма: последние раунды уровней (10 и 20) проверяются отдельно, в тестах писем
+  // все раунды без письма: последние раунды уровней отмечаются финалами и проверяются в тестах писем
   const newIds = ROUNDS.filter((l) => l.id > 5 && !l.finale).map((l) => l.id);
   for (const id of newIds) {
     const l = ROUNDS[id - 1];
@@ -679,7 +746,7 @@ await test('новые раунды: вступление с подсказко�
     equal(await text(page, '#introName'), l.name, `название раунда ${id}`);
     equal(await text(page, '#introTip'), l.tip, `подсказка раунда ${id}`);
     equal(await page.evaluate(() => window.__fk.sim.theme), l.theme, `мир раунда ${id}`);
-    equal(await text(page, '#introEyebrow'), `${roundLabel(id)} из ${PER} · ворот: ${l.gates}`, `строка над названием раунда ${id}`);
+    equal(await text(page, '#introEyebrow'), eyebrowOf(id), `строка над названием раунда ${id}`);
     await page.evaluate(() => {
       const fk = window.__fk;
       fk.beginPlay();
@@ -921,7 +988,7 @@ await test('адреса: ?round=N (и старое ?level=N), ?dev=1, ?reset=1'
 
   const dev = track(await game({ expect: 'intro' }, '?dev=1&round=15'));
   equal(await text(dev, '#introName'), 'Двор', '?dev=1 открывает любой раунд');
-  equal(await text(dev, '#introEyebrow'), `Уровень 2 · раунд 5 из ${PER} · ворот: ${ROUNDS[14].gates}`, 'раунд 15 — это пятый раунд второго уровня');
+  equal(await text(dev, '#introEyebrow'), eyebrowOf(15), 'раунд 15 — это пятый раунд второго уровня');
   await dev.close();
 
   const reset = track(await game({ save: { hearts: 77, totalHearts: 77, levels: { 1: { done: true, stars: 3, hearts: 9 } }, notes: [1], plays: 4 } }, '?reset=1'));
@@ -999,8 +1066,9 @@ await test('игра помещается на маленьком и на леж
   }
 });
 
-await test('длинные подписи: «Уровень 2 · раунд 10» и «Дальше · уровень 2» остаются в одну строку на узком телефоне и на телефоне боком', async (track) => {
+await test('длинные подписи: «Уровень 3 · раунд 8» и «Дальше · уровень 2» остаются в одну строку на узком телефоне и на телефоне боком', async (track) => {
   // Вторая строка делает главную кнопку выше, и она закрывает Мию в меню. Проверяем самые длинные подписи.
+  // Главная кнопка в этом сохранении ведёт на последний раунд — там подпись «Уровень 3 · раунд 8».
   const levels = {};
   for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 3, hearts: 20 };
   // с рекордом: строка «Рекорд» под кнопками отнимает у меню ещё немного высоты
@@ -1023,7 +1091,7 @@ await test('длинные подписи: «Уровень 2 · раунд 10»
     const page = track(await game({ w, h, touch: true, save: saved }));
     await settle(page);
     const play = await oneLine(page, '#btnPlayLabel');
-    equal(play, { lines: 1, fits: true, text: `Уровень 2 · раунд ${PER}` }, `меню ${w}×${h}: главная кнопка`);
+    equal(play, { lines: 1, fits: true, text: roundLabel(TOTAL) }, `меню ${w}×${h}: главная кнопка`);
     // Мия парит в просвете между названием и кнопками: ни кнопка, ни подзаголовок её не закрывают.
     // (На 360×560 название стояло в две строки, просвета не оставалось, и кнопка закрывала Мию целиком.)
     const room = await page.evaluate(() => {
@@ -1046,7 +1114,8 @@ await test('длинные подписи: «Уровень 2 · раунд 10»
     equal(parts, [1, 1], `вступление ${w}×${h}: части строки над названием не рвутся посередине`);
     assert((await oneLine(page, '#introEyebrow')).fits, `вступление ${w}×${h}: строка над названием вылезла за панель`);
 
-    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [TOTAL - 1, `Дальше · раунд ${PER}`]]) {
+    // последний раунд уровня 3 никуда не ведёт — проверяем раунды перед письмами и внутри уровней
+    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [PER + 1, `Дальше · раунд ${perLevel(2)}`], [TOTAL - 1, `Дальше · раунд ${perLevel(3)}`]]) {
       await page.evaluate((n) => {
         const fk = window.__fk;
         fk.startRound(n);
@@ -1067,7 +1136,7 @@ await test('длинные подписи: «Уровень 2 · раунд 10»
   for (const [w, h] of [[568, 320], [640, 360], [740, 360], [844, 390]]) {
     const page = track(await game({ w, h, touch: true, save: saved }));
     await settle(page);
-    equal(await oneLine(page, '#btnPlayLabel'), { lines: 1, fits: true, text: `Уровень 2 · раунд ${PER}` }, `меню боком ${w}×${h}: главная кнопка`);
+    equal(await oneLine(page, '#btnPlayLabel'), { lines: 1, fits: true, text: roundLabel(TOTAL) }, `меню боком ${w}×${h}: главная кнопка`);
     assert((await oneLine(page, '#btnEndlessLabel')).lines === 1, `меню боком ${w}×${h}: «Бесконечный полёт» в две строки`);
     const m = await page.evaluate(() => {
       const fk = window.__fk;

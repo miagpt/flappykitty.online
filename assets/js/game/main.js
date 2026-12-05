@@ -2,7 +2,7 @@
 
 import { CONFIG, setSignature, isBirthday } from '../config.js';
 import { save } from '../storage.js';
-import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, SKINS, POWERUPS } from './levels.js';
+import { LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
 import { Sim } from './sim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
@@ -89,7 +89,7 @@ async function boot() {
   attract();
   // шрифт названия мог догрузиться позже — просвет под ним изменится
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeMenuMia).catch(() => {});
-  // ?round=N — номер раунда подряд, от 1 до 20; ?level=N — то же самое, старое имя (ссылки из прежней версии)
+  // ?round=N — номер раунда подряд, от 1 до 28; ?level=N — то же самое, старое имя (ссылки из прежней версии)
   const jump = parseInt(params.get('round') || params.get('level'), 10);
   if (jump && (DEV || save.isRoundOpen(jump)) && ROUNDS[jump - 1]) startRound(jump);
   else go('menu');
@@ -361,10 +361,10 @@ function worldName(theme) {
   return r ? roundName(r) : THEMES[theme].name;
 }
 
-/** Миры бесконечного режима: первый уровень — всегда, второй — когда он открыт (чтобы не показывать его заранее). */
+/** Миры бесконечного режима: первый уровень — всегда, следующие — когда открыт их первый раунд
+    (чтобы не показывать миры третьего уровня заранее). */
 function endlessWorlds() {
-  const open = DEV || save.isRoundOpen(ROUNDS_PER_LEVEL + 1);
-  return ROUNDS.filter((r) => r.level === 1 || open).map((r) => r.theme);
+  return ROUNDS.filter((r) => r.level === 1 || DEV || save.isRoundOpen(firstRoundOf(r.level))).map((r) => r.theme);
 }
 
 function renderSkins() {
@@ -449,7 +449,7 @@ function startRound(id) {
   // «ворот: 22» верно при любом числе, «22 ворот» — нет.
   const eyebrow = $('#introEyebrow');
   eyebrow.textContent = '';
-  [`${roundLabel(l)} из ${ROUNDS_PER_LEVEL}`, `ворот: ${l.gates}`].forEach((part, i) => {
+  [`${roundLabel(l)} из ${roundsInLevel(l.level)}`, `ворот: ${l.gates}`].forEach((part, i) => {
     if (i) eyebrow.append(' · ');
     const span = document.createElement('span');
     span.className = 'nowrap';
@@ -568,7 +568,13 @@ function toast(text) {
 
 /* ---------- события симуляции ---------- */
 
-const HIT_SOUND = { bubble: 'pop2', bun: 'crumble', soldier: 'clank', ember: 'fizz', lightning: 'thunder' };
+const HIT_SOUND = {
+  bubble: 'pop2', bun: 'crumble', soldier: 'clank', ember: 'fizz', lightning: 'thunder',
+  // третий уровень: у каждой опасности свой призвук поверх общего удара
+  plane: 'plane', jet: 'blast', drone: 'drone', umbrella: 'umbrella', jetski: 'jetski',
+  monkey: 'monkey', jelly: 'jelly', rip: 'rip', crab: 'crab', firecracker: 'cracker',
+  firework: 'firework', swirl: 'swirl', lantern: 'pop',
+};
 
 function onEvent(ev) {
   switch (ev.type) {
@@ -648,6 +654,59 @@ function onEvent(ev) {
       break;
     case 'wind':
       sound.play('wind');
+      break;
+    // ---- третий уровень: Пхукет ----
+    case 'planeWarn':
+      sound.play('planeWarn');
+      break;
+    case 'plane':
+      sound.play('plane');
+      break;
+    case 'blast':
+      sound.play('blast');
+      break;
+    case 'drone':
+      sound.play('drone');
+      break;
+    case 'umbrella':
+      sound.play('umbrella');
+      break;
+    case 'jetski':
+      sound.play('jetski');
+      break;
+    case 'monkey':
+      sound.play('monkey');
+      break;
+    case 'jelly':
+      sound.play('jelly');
+      break;
+    case 'rip':
+      sound.play('rip');
+      break;
+    case 'crab':
+      sound.play('crab');
+      break;
+    case 'fireworks':
+      sound.play('firework');
+      break;
+    case 'fireworkWarn':
+      sound.play('fireworkWarn');
+      break;
+    case 'firework':
+      sound.play('firework');
+      buzz(30);
+      break;
+    case 'swirl':
+      sound.play('swirl');
+      break;
+    case 'coconut':
+      sound.play('coconut');
+      break;
+    case 'mango':
+      sound.play('mango');
+      break;
+    case 'shell':
+      sound.play('shell');
       break;
     case 'hit':
       sound.play('hit');
@@ -734,7 +793,9 @@ function showWin() {
 /** Тема музыки для открытого письма: у каждого письма своя. */
 function letterTheme(id) {
   const r = ROUNDS[id - 1];
-  return r && r.level > 1 ? 'email' : 'letter'; // имена тем — из audio.js (ROOTS/STYLE), а не выдуманные
+  // имена тем — из audio.js (ROOTS/STYLE), а не выдуманные: у каждого письма своя мелодия
+  const byLevel = ['letter', 'email', 'letter3'];
+  return (r && byLevel[r.level - 1]) || 'letter';
 }
 
 /** Наполняет листок записки или письма. Строки появляются одна за другой. */

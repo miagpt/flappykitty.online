@@ -33,6 +33,50 @@ const BUN_SPEED = 96;
 const SOLDIER_SPEED = 124;
 // Молния: точка в небе светится BOLT_WARN секунд, потом в неё бьёт разряд — от верха экрана до точки.
 const BOLT_WARN = 0.8;
+// ---- третий уровень: Пхукет ----------------------------------------------------------------
+// Самолёт на глиссаде идёт сверху вниз по диагонали. Он «привязан» к Мии: к моменту встречи
+// должен оказаться в воздухе рядом с её высотой, поэтому его появление считается от Мии, а не от края.
+const PLANE_WARN = 1.5; // столько секунд горят посадочные огни: борт успевает сесть до Мии, а не в неё
+const PLANE_LEN = 150; // длина самолёта в мире
+// Борт идёт по диагонали не «сколько успеет за время», а по правилу: где Мия будет через PLANE_MEET секунд,
+// там самолёт и окажется — на высоте aimY. Так он одинаково ведёт себя на экране 320 и 960:
+// на широком экране просто летит длиннее и положе.
+const PLANE_MEET = 0.9; // через столько секунд борт поравняется с Мией
+const PLANE_LEAD = 1.7; // столько секунд он летит от верхнего края до своей высоты
+const PLANE_MIN_X = 90; // борт не появляется ближе этого к Мии
+const PLANE_NUDGE = 700; // струя от самолёта толкает вниз (ветер — 520, пылесос — 700)
+const PLANE_REACH = 130;
+// Дрон: висит и рыскает по вертикали, потом уходит вверх
+const DRONE_AMP = 54;
+const DRONE_SPEED = 70;
+// Зонт катится по песку и подпрыгивает
+const UMB_SPEED = 128;
+// Гидроцикл проносится по воде и оставляет волну
+const JETSKI_SPEED = 210;
+// Обезьяна прыгает с камня навстречу
+const MONKEY_GRAVITY = 1400;
+const MONKEY_JUMP = 470;
+const MONKEY_WARN = 0.55;
+// Медуза всплывает из воды; цель — высота чуть ниже пути Мии
+const JELLY_DROP = 96;
+// Отливное течение: тянет вниз и вбок, пока Мия внутри полосы
+const RIP_REACH = 150;
+const RIP_PULL = 640;
+const RIP_SIDE = 260;
+// Краб выскакивает из песка вверх
+const CRAB_JUMP = 760;
+const CRAB_GRAVITY = 1500;
+const CRAB_WARN = 0.5;
+// Петарда летит сбоку по дуге и лопается
+const CRACKER_SPEED = 150;
+// Фейерверк: точка светится, потом залп — всё выше точки задевает, как молния
+const FIREWORK_WARN = 0.85;
+const FIREWORK_LIFE = 0.5;
+// Вертушка ветра крутит Мию по кругу
+const SWIRL_REACH = 150;
+const SWIRL_PULL = 620;
+// Гул самолёта и другие предупреждения считаются от Мии, а не от края экрана
+const WARN_LEAD = 1;
 const BOLT_LIFE = 0.42;
 const BOLT_HALF = 40; // разряд начинается, когда Мии до него остаётся столько пикселей
 
@@ -178,6 +222,11 @@ export class Sim {
   spawnGate() {
     const p = this.params();
     const r = this.rand;
+    // Плотность опасностей: за длинный раунд их на ворота должно быть меньше, чем за короткий,
+    // иначе шансы упасть складываются и длинный раунд становится непроходимым. У старых раундов — 1.
+    const dens = p.density == null ? 1 : p.density;
+    const chance = (x) => r() < x * dens;
+    const pick = () => r() < 0.5; // выбор стороны не зависит от плотности опасностей
     const idx = this.spawned;
     const gap = p.gap;
     const amp = p.move ? p.move * (0.6 + 0.4 * r()) : 0;
@@ -227,85 +276,166 @@ export class Sim {
     }
 
     const hz = idx > 0 && !calm ? p.hazards : [];
-    if (hz.includes('drop') && r() < 0.6) {
+    if (hz.includes('drop') && chance(0.6)) {
       this.emitters.push({ x: midX, period: 1.7, timer: r() * 1.7 });
       midBusy = true;
     }
     // тучка: те же капли, но падают с неба и реже
-    if (hz.includes('rain') && r() < 0.55) {
-      this.emitters.push({ x: midX, period: 2, timer: r() * 2, kind: 'cloud', y: 74 });
+    if (hz.includes('rain') && chance(0.55)) {
+      this.emitters.push({ x: midX, period: 2.7, timer: r() * 2.7, kind: 'cloud', y: 74 });
       midBusy = true;
     }
-    if (hz.includes('balloon') && !midBusy && r() < 0.55) {
-      const side = r() < 0.5 ? -1 : 1;
+    if (hz.includes('balloon') && !midBusy && chance(0.55)) {
+      const side = pick() ? -1 : 1;
       const by = clamp(pathY(0.5) + side * (78 + r() * 30), 60, GROUND - 70);
       this.hazards.push({ type: 'balloon', x: midX, y: by, y0: by, r: 22, vx: 0, phase: r() * 6.28, hue: Math.floor(r() * 4) });
       midBusy = true;
     }
     // клубок — те же два сердечка, что в шарике, только лежит ближе к пути
-    if (hz.includes('yarn') && !midBusy && r() < 0.6) {
-      const side = r() < 0.5 ? -1 : 1;
+    if (hz.includes('yarn') && !midBusy && chance(0.6)) {
+      const side = pick() ? -1 : 1;
       const by = clamp(pathY(0.5) + side * (58 + r() * 24), 60, GROUND - 70);
       this.hazards.push({ type: 'yarn', x: midX, y: by, y0: by, r: 20, vx: 0, phase: r() * 6.28, hue: Math.floor(r() * 4) });
       midBusy = true;
     }
     // лягушонок сидит на воде и время от времени прыгает; чем выше летишь, тем безопаснее
-    if (hz.includes('frog') && !midBusy && r() < 0.5) {
+    if (hz.includes('frog') && !midBusy && chance(0.5)) {
       // jump — скорость толчка (высота прыжка 180–260), at — в какой доле прыжка он окажется, когда Мия пролетит над ним
       this.hazards.push({ type: 'frog', x: midX, y: FROG_Y, r: 15, vx: 0, vy: 0, state: 'sit', timer: 0, jump: 735 + r() * 150, at: 0.2 + r() * 0.55 });
       midBusy = true;
     }
     // ---- второй уровень: у каждой опасности своя манера ----
-    const beside = (lo, hi) => clamp(pathY(0.5) + (r() < 0.5 ? -1 : 1) * (lo + r() * (hi - lo)), 70, GROUND - 70);
+    const beside = (lo, hi) => clamp(pathY(0.5) + (pick() ? -1 : 1) * (lo + r() * (hi - lo)), 70, GROUND - 70);
     // встречные: mx — где встретятся с Мией, k — во сколько раз они медленнее её
     const oncoming = (type, y, rad, v) => ({ type, x: midX, mx: midX, k: v / p.speed, y, y0: y, r: rad, phase: r() * 6.28 });
 
     // пыль на чердаке: медленно плывёт навстречу сбоку от пути
-    if (hz.includes('dust') && !midBusy && r() < 0.38) {
+    if (hz.includes('dust') && !midBusy && chance(0.38)) {
       this.hazards.push(oncoming('dust', beside(70, 110), 17, DUST_SPEED));
       midBusy = true;
     }
     // робот-пылесос: ездит по полу и тянет Мию вниз, пока она над ним
-    if (hz.includes('roomba') && !midBusy && r() < 0.46) {
+    if (hz.includes('roomba') && !midBusy && chance(0.46)) {
       this.hazards.push({ type: 'roomba', x: midX, mx: midX, y: ROOMBA_Y, r: 24, phase: r() * 6.28, pull: 0 });
       midBusy = true;
     }
     // мыльный пузырь: висит чуть ниже пути и всплывает, когда Мия подлетает
-    if (hz.includes('bubble') && !midBusy && r() < 0.38) {
+    if (hz.includes('bubble') && !midBusy && chance(0.38)) {
       const aimY = beside(60, 104);
       this.hazards.push({ type: 'bubble', x: midX, y: aimY + BUBBLE_DROP, y0: aimY + BUBBLE_DROP, aimY, r: 16, vy: 0, state: 'idle', phase: r() * 6.28 });
       midBusy = true;
     }
     // голубь: сидит на земле и взлетает, когда Мия уже близко
-    if (hz.includes('bird') && !midBusy && r() < 0.28) {
+    if (hz.includes('bird') && !midBusy && chance(0.28)) {
       this.hazards.push({ type: 'bird', x: midX, y: BIRD_Y, y0: BIRD_Y, aimY: beside(66, 112), r: 13, vy: 0, state: 'idle', phase: r() * 6.28 });
       midBusy = true;
     }
     // булочка: летит навстречу рядом с путём и кувыркается
-    if (hz.includes('bun') && !midBusy && r() < 0.32) {
+    if (hz.includes('bun') && !midBusy && chance(0.32)) {
       this.hazards.push(oncoming('bun', beside(34, 88), 15, BUN_SPEED));
       midBusy = true;
     }
     // оловянный солдатик: летит навстречу рядом с путём, строго по прямой и быстрее булочки
-    if (hz.includes('soldier') && !midBusy && r() < 0.36) {
+    if (hz.includes('soldier') && !midBusy && chance(0.36)) {
       this.hazards.push(oncoming('soldier', beside(34, 86), 15, SOLDIER_SPEED));
       midBusy = true;
     }
     // уголёк: вылетает из огня, когда Мия подлетает
-    if (hz.includes('ember') && !midBusy && r() < 0.4) {
+    if (hz.includes('ember') && !midBusy && chance(0.4)) {
       this.hazards.push({ type: 'ember', x: midX, y: EMBER_Y, y0: EMBER_Y, aimY: beside(64, 112), r: 13, vy: 0, state: 'idle', phase: r() * 6.28 });
       midBusy = true;
     }
     // пар из кастрюли: не ранит, а подбрасывает вверх (в списке опасностей — потому что сбивает с пути)
-    if (hz.includes('steam') && !midBusy && r() < 0.3) {
+    if (hz.includes('steam') && !midBusy && chance(0.3)) {
       this.hazards.push({ type: 'steam', x: midX, y: GROUND, r: STEAM_REACH, phase: r() * 6.28, on: false });
       midBusy = true;
     }
     // молния: точка над путём; разряд идёт от верха экрана до неё — пролететь нужно ниже
-    if (hz.includes('lightning') && !midBusy && r() < 0.42) {
+    if (hz.includes('lightning') && !midBusy && chance(0.42)) {
       const tip = clamp(pathY(0.5) - (76 + r() * 30), 70, GROUND - 200);
       this.hazards.push({ type: 'lightning', x: midX, y: tip, r: 15, state: 'idle', timer: 0, phase: r() * 6.28 });
       midBusy = true;
+    }
+
+    // ---- третий уровень: Пхукет ----
+    // Струя от самолёта — не предмет, а место: она тянет Мию вниз, когда та рядом.
+    // Самолёт: посадочные огни горят заранее, потом борт идёт по диагонали сверху вниз.
+    if (hz.includes('plane') && !midBusy && chance(0.5)) {
+      // цель — мимо дороги: самолёт проходит рядом с просветом, но не по нему.
+      // Рядом он ещё и толкает струёй, поэтому «рядом» — это вызов, а не приговор.
+      this.hazards.push({ type: 'plane', x: midX, y: null, state: 'idle', timer: 0, r: 30, aimY: beside(200, 235), phase: r() * 6.28 });
+      midBusy = true;
+    }
+    // Струя от взлетающего борта: толкает вниз, как пылесос, но с неба не видно — только песок.
+    if (hz.includes('jet') && !midBusy && chance(0.26)) {
+      this.hazards.push({ type: 'jet', x: midX, y: GROUND - 30, r: 30, phase: r() * 6.28, on: false });
+      midBusy = true;
+    }
+    // Дрон: висит над пляжем и рыскает вверх-вниз
+    if (hz.includes('drone') && !midBusy && chance(0.36)) {
+      const y = beside(96, 126);
+      this.hazards.push({ type: 'drone', x: midX, mx: midX, y, y0: y, r: 15, phase: r() * 6.28, dir: pick() ? -1 : 1 });
+      midBusy = true;
+    }
+    // Пляжный зонт: катится по песку навстречу и подпрыгивает
+    if (hz.includes('umbrella') && !midBusy && chance(0.28)) {
+      this.hazards.push(oncoming('umbrella', GROUND - 46, 20, UMB_SPEED));
+      midBusy = true;
+    }
+    // Гидроцикл: проносится по воде и поднимает волну
+    if (hz.includes('jetski') && !midBusy && chance(0.24)) {
+      this.hazards.push({ type: 'jetski', x: midX, mx: midX, y: GROUND - 26, r: 22, phase: r() * 6.28, k: JETSKI_SPEED / p.speed });
+      midBusy = true;
+    }
+    // Обезьяна на скале: сидит и прыгает навстречу
+    if (hz.includes('monkey') && !midBusy && chance(0.3)) {
+      this.hazards.push({ type: 'monkey', x: midX, y: GROUND - 60, r: 14, vy: 0, state: 'sit', timer: 0, jump: MONKEY_JUMP + r() * 120, at: 0.2 + r() * 0.5 });
+      midBusy = true;
+    }
+    // Медуза: всплывает из воды, когда Мия подлетает низко
+    if (hz.includes('jelly') && !midBusy && chance(0.3)) {
+      const aimY = beside(118, 156);
+      this.hazards.push({ type: 'jelly', x: midX, mx: midX, y: GROUND - 10, y0: GROUND - 10, aimY, r: 15, vy: 0, state: 'idle', phase: r() * 6.28 });
+      midBusy = true;
+    }
+    // Отливное течение: полоса мутной воды тянет вниз и вбок
+    if (hz.includes('rip') && !midBusy && chance(0.3)) {
+      this.hazards.push({ type: 'rip', x: midX, y: GROUND - 40, r: RIP_REACH, phase: r() * 6.28, on: false, dir: pick() ? -1 : 1 });
+      midBusy = true;
+    }
+    // Краб выскакивает из песка
+    if (hz.includes('crab') && !midBusy && chance(0.28)) {
+      this.hazards.push({ type: 'crab', x: midX, mx: midX, y: GROUND - 6, r: 12, vy: 0, state: 'sit', timer: 0, jump: CRAB_JUMP + r() * 150 });
+      midBusy = true;
+    }
+    // Петарда: летит сбоку по дуге, лопается с искрами
+    if (hz.includes('firecracker') && !midBusy && chance(0.32)) {
+      const cy = beside(92, 128);
+      this.hazards.push({ type: 'firecracker', x: midX, mx: midX, y: cy, y0: cy, r: 9, phase: r() * 6.28, k: 0.8 + r() * 0.5 });
+      midBusy = true;
+    }
+    // Небесный фонарик поднимается — его можно лопнуть ради сердечек
+    if (hz.includes('lantern') && !midBusy && chance(0.34)) {
+      const y = clamp(pathY(0.5) + (pick() ? -1 : 1) * (66 + r() * 30), 70, GROUND - 80);
+      this.hazards.push({ type: 'lantern', x: midX, y, y0: y, r: 15, vy: 0, phase: r() * 6.28 });
+      midBusy = true;
+    }
+    // Фейерверк: точка в небе, потом залп сверху
+    if (hz.includes('firework') && !midBusy && chance(0.3)) {
+      const tip = clamp(pathY(0.5) - (80 + r() * 30), 80, GROUND - 220);
+      this.hazards.push({ type: 'firework', x: midX, y: tip, r: 18, state: 'idle', timer: 0, phase: r() * 6.28 });
+      midBusy = true;
+    }
+    // Вертушка ветра на мысе: кружит Мию вокруг себя
+    if (hz.includes('swirl') && !midBusy && chance(0.3)) {
+      this.hazards.push({ type: 'swirl', x: midX, y: beside(110, 170), r: SWIRL_REACH, phase: r() * 6.28, on: false, dir: pick() ? -1 : 1 });
+      midBusy = true;
+    }
+    // Подарки уровня: кокос, манго-шейк, ракушка (вместо рыбки, если места уже нет)
+    if (!midBusy && idx > 0 && chance(0.22)) {
+      const side = pathY(0.5) > 330 ? -1 : 1;
+      const kind = hz.includes('coconut') ? 'coconut' : pick() ? 'mango' : 'shell';
+      this.addItem(kind, midX, clamp(pathY(0.5) + side * 100, 70, GROUND - 70));
     }
 
     // золотая рыбка — в стороне от безопасной траектории
@@ -405,8 +535,10 @@ export class Sim {
       this.wind.state = 'idle';
     }
 
-    // робот-пылесос тянет вниз, пар подбрасывает вверх — пока Мия над ними
+    // робот-пылесос тянет вниз, пар подбрасывает вверх, течение и вертушка сносят вбок —
+    // пока Мия в их полосе
     let zoneA = 0;
+    let sideA = 0;
     {
       const mx = this.dist + this.miaX;
       for (const h of this.hazards) {
@@ -425,6 +557,42 @@ export class Sim {
             if (!h.on) this.emit('steam', { x: h.x, y: m.y });
           }
           h.on = inside;
+        } else if (h.type === 'plane' && h.state === 'fly') {
+          // струя от борта: тянет вниз, когда Мия оказывается под ним
+          const k = 1 - Math.abs(h.x + PLANE_LEN * 0.5 - mx) / PLANE_REACH;
+          if (k > 0) {
+            zoneA += PLANE_NUDGE * k;
+            if (!h.on) this.emit('blast', { x: h.x, y: h.y });
+          }
+          h.on = k > 0;
+        } else if (h.type === 'jet') {
+          const inside = Math.abs(h.x - mx) < h.r + 40;
+          if (inside) {
+            zoneA += 760;
+            if (!h.on) this.emit('blast', { x: h.x, y: h.y, jet: true });
+          }
+          h.on = inside;
+        } else if (h.type === 'rip') {
+          const inside = Math.abs(h.x - mx) < h.r;
+          if (inside) {
+            // тянет вниз и выносит в море — то есть вперёд: дорога под Мией едет быстрее.
+            // Назад течение не тянет: иначе оно не отпускало бы Мию и раунд не кончался.
+            zoneA += RIP_PULL;
+            sideA += RIP_SIDE;
+            if (!h.on) this.emit('rip', { x: h.x, y: GROUND, dir: h.dir });
+          }
+          h.on = inside;
+        } else if (h.type === 'swirl') {
+          const dxs = h.x - mx;
+          const dys = h.y - m.y;
+          if (dxs * dxs + dys * dys < h.r * h.r) {
+            // вертушка крутит по кругу: с одной стороны подбрасывает, с другой тянет вниз.
+            // По горизонтали не сносит: иначе Мия не могла бы из неё вылететь.
+            const push = (dxs / h.r) * h.dir;
+            zoneA += push > 0 ? -340 * push : 300 * -push;
+            if (!h.on) this.emit('swirl', { x: h.x, y: h.y, dir: h.dir });
+          }
+          h.on = dxs * dxs + dys * dys < h.r * h.r;
         }
       }
     }
@@ -432,6 +600,8 @@ export class Sim {
     // полёт
     m.vy = clamp(m.vy + (GRAVITY + windA + zoneA) * dt, -700, MAX_FALL);
     m.y += m.vy * dt;
+    // боковой снос течения и вертушки: Мия остаётся на месте, «уезжает» дорога
+    if (sideA) this.dist = Math.max(0, this.dist + sideA * dt);
     const targetRot = clamp((m.vy / MAX_FALL) * 1.05, -0.42, 1.05);
     m.rot = lerp(m.rot, targetRot, 1 - Math.pow(0.0005, dt));
 
@@ -594,6 +764,129 @@ export class Sim {
           h.timer -= dt;
           if (h.timer <= 0) h.dead = true;
         }
+      } else if (h.type === 'plane') {
+        // посадочные огни загораются, когда Мия подлетает; потом борт идёт сверху вниз
+        if (h.state === 'idle') {
+          if (h.x > wx && h.x - wx <= this.speed * PLANE_WARN + PLANE_LEN) {
+            h.state = 'warn';
+            h.timer = PLANE_WARN;
+            this.emit('planeWarn', { x: h.x, y: h.aimY });
+          }
+        } else if (h.state === 'warn') {
+          h.timer -= dt;
+          if (h.timer <= 0) {
+            // к моменту встречи Мия окажется здесь; борт идёт к этой точке сверху
+            h.x0 = wx + Math.max(PLANE_MIN_X, this.speed * PLANE_MEET);
+            h.state = 'fly';
+            h.timer = PLANE_LEAD;
+            h.y = -PLANE_LEN; // входит сверху экрана
+            this.emit('plane', { x: h.x, y: 0 });
+          }
+        } else {
+          h.timer -= dt;
+          // высота: от верхнего края до цели; по горизонтали борт скользит назад, к точке встречи
+          const f = 1 - Math.max(0, h.timer) / PLANE_LEAD;
+          h.y = -PLANE_LEN + (h.aimY + PLANE_LEN) * f;
+          h.x = h.x0 - this.speed * PLANE_MEET * f;
+          if (h.timer <= 0) h.dead = true;
+        }
+      } else if (h.type === 'drone') {
+        h.x = h.mx + Math.sin(h.phase + this.t * 0.9) * 30;
+        h.y = h.y0 + Math.sin(h.phase + this.t * 1.4) * DRONE_AMP;
+      } else if (h.type === 'jetski') {
+        // едет по воде навстречу: встречаемся в середине пролёта, и он проносится мимо
+        h.x = h.mx + h.k * (h.mx - wx);
+      } else if (h.type === 'monkey') {
+        if (h.state === 'sit') {
+          const air = (2 * h.jump) / MONKEY_GRAVITY;
+          const lead = Math.min(this.speed * (MONKEY_WARN + h.at * air), this.viewW - this.miaX - 24);
+          const sx = h.x - this.dist;
+          if (!h.done && sx - this.miaX <= lead && sx > this.miaX) {
+            h.done = true;
+            h.state = 'warn';
+            h.timer = MONKEY_WARN;
+            this.emit('monkey', { x: h.x, y: h.y });
+          }
+        } else if (h.state === 'warn') {
+          h.timer -= dt;
+          if (h.timer <= 0) {
+            h.state = 'jump';
+            h.vy = -h.jump;
+          }
+        } else {
+          h.vy += MONKEY_GRAVITY * dt;
+          h.y += h.vy * dt;
+          if (h.y > GROUND - 60) {
+            h.y = GROUND - 60;
+            h.vy = 0;
+            h.state = 'sit';
+          }
+        }
+      } else if (h.type === 'jelly') {
+        // покачивается на воде, а когда Мия подлетает — всплывает к её высоте
+        if (h.state === 'idle') {
+          h.y = h.y0 + Math.sin(h.phase + this.t * 1.8) * 5;
+          if (h.x > wx && h.x - wx <= this.speed * RISE_LEAD) {
+            h.state = 'rise';
+            h.vy = -(h.y - h.aimY) / RISE_LEAD;
+            this.emit('jelly', { x: h.x, y: h.y });
+          }
+        } else {
+          h.y += h.vy * dt;
+          if (h.y < -40) h.dead = true;
+        }
+      } else if (h.type === 'crab') {
+        if (h.state === 'sit') {
+          const sx = h.x - this.dist;
+          if (!h.done && sx - this.miaX <= this.speed * CRAB_WARN && sx > this.miaX) {
+            h.done = true;
+            h.state = 'warn';
+            h.timer = CRAB_WARN;
+            this.emit('crab', { x: h.x, y: h.y });
+          }
+        } else if (h.state === 'warn') {
+          h.timer -= dt;
+          if (h.timer <= 0) {
+            h.state = 'jump';
+            h.vy = -h.jump;
+          }
+        } else {
+          h.vy += CRAB_GRAVITY * dt;
+          h.y += h.vy * dt;
+          if (h.y > GROUND - 6) {
+            h.y = GROUND - 6;
+            h.vy = 0;
+            h.state = 'sit';
+          }
+        }
+      } else if (h.type === 'firecracker') {
+        // летит навстречу по дуге, как брошенная с обочины
+        h.x = h.mx + h.k * (h.mx - wx) * 0.6;
+        const left = Math.max(0, h.x - wx) / Math.max(1, this.speed);
+        h.y = h.y0 + Math.sin((1 - left) * Math.PI * 0.9 + h.phase) * 34;
+        if (h.x < wx) h.dead = true;
+      } else if (h.type === 'lantern') {
+        h.y -= 26 * dt;
+        h.x += Math.sin(h.phase + this.t * 1.2) * 12 * dt;
+        if (h.y < -40) h.dead = true;
+      } else if (h.type === 'firework') {
+        if (h.state === 'idle') {
+          if (h.x > wx && h.x - wx <= this.speed * FIREWORK_WARN + BOLT_HALF) {
+            h.state = 'warn';
+            h.timer = FIREWORK_WARN;
+            this.emit('fireworkWarn', { x: h.x, y: h.y });
+          }
+        } else if (h.state === 'warn') {
+          h.timer -= dt;
+          if (h.timer <= 0) {
+            h.state = 'strike';
+            h.timer = FIREWORK_LIFE;
+            this.emit('firework', { x: h.x, y: h.y });
+          }
+        } else {
+          h.timer -= dt;
+          if (h.timer <= 0) h.dead = true;
+        }
       } else if (h.type === 'frog') {
         const sx = h.x - this.dist;
         if (h.state === 'sit') {
@@ -625,7 +918,13 @@ export class Sim {
         }
       }
       if (h.dead || this.status !== 'playing') continue;
-      if (h.type === 'steam') continue; // пар не ранит
+      if (h.type === 'steam' || h.type === 'rip' || h.type === 'swirl' || h.type === 'jet') continue; // эти не ранят, а сбивают с пути
+      if (h.type === 'plane' && h.state !== 'fly') continue;
+      if (h.type === 'firework') {
+        // залп сверху: задевает всё, что выше точки
+        if (h.state === 'strike' && !ghost && Math.abs(h.x - wx) < h.r + RADIUS - 2 && m.y - RADIUS + 6 < h.y) this.hit('firework');
+        continue;
+      }
       if (h.type === 'lightning') {
         // разряд — отрезок от верха экрана до точки: задевает всё, что выше неё
         if (h.state === 'strike' && !ghost && Math.abs(h.x - wx) < h.r + RADIUS - 3 && m.y - RADIUS + 6 < h.y) this.hit('lightning');
@@ -635,7 +934,7 @@ export class Sim {
       const dy = h.y - m.y;
       const rr = h.r + RADIUS - 3;
       if (dx * dx + dy * dy < rr * rr) {
-        if (h.type === 'balloon' || h.type === 'yarn') {
+        if (h.type === 'balloon' || h.type === 'yarn' || h.type === 'lantern') {
           h.dead = true;
           this.hearts += 2;
           this.emit('pop', { x: h.x, y: h.y, hue: h.hue, kind: h.type });
@@ -710,6 +1009,19 @@ export class Sim {
       case 'fish':
         this.hearts += 5;
         this.emit('fish', { x: it.x, y: it.y });
+        break;
+      case 'coconut':
+        this.hearts += 3;
+        this.emit('coconut', { x: it.x, y: it.y });
+        break;
+      case 'mango':
+        this.hearts += 2;
+        this.magnet = POWERUPS.magnet.time;
+        this.emit('mango', { x: it.x, y: it.y });
+        break;
+      case 'shell':
+        this.shield = true;
+        this.emit('shell', { x: it.x, y: it.y });
         break;
       case 'shield':
         this.shield = true;
