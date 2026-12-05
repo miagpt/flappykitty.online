@@ -583,7 +583,8 @@ await test('финал второго уровня: последняя запи�
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
   equal(await text(page, '#introName'), roundNameOf(PER * 2), 'название последнего раунда второго уровня');
-  assert(await page.evaluate(() => window.__fk.sim.finale), 'последний раунд уровня помечен финалом');
+  // у Sim нет поля finale: раунд помечен им в levels.js (ROUNDS), а экраны читают его оттуда
+  assert(await page.evaluate(() => window.__fk.sim.round.finale), 'последний раунд уровня помечен финалом');
   equal(await text(page, '#introEyebrow'), eyebrowOf(PER * 2), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
