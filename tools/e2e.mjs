@@ -669,7 +669,7 @@ await test('финал третьего уровня: последняя зап�
   equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
-  equal(await text(page, '#introName'), roundNameOf(TOTAL - 1), 'название последнего раунда');
+  equal(await text(page, '#introName'), roundNameOf(TOTAL - 1), 'название последнего раунда третьего уровня');
   equal(await text(page, '#introEyebrow'), eyebrowOf(TOTAL - 1), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
@@ -1177,7 +1177,7 @@ await test('длинные подписи: «Уровень 3 · раунд 8» 
 
     // последний раунд уровня 3 никуда не ведёт — проверяем раунды перед письмами и внутри уровней
     // на победе последний раунд уровня ведёт в следующий уровень, остальные — на следующий раунд
-    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [PER * 2, 'Дальше · уровень 3'], [PER + 1, 'Дальше · раунд 2'], [TOTAL - 1, 'Дальше · раунд 7']]) {
+    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [PER * 2, 'Дальше · уровень 3'], [PER + 1, 'Дальше · раунд 2'], [TOTAL - 1, 'Дальше · раунд 8']]) {
       await page.evaluate((n) => {
         const fk = window.__fk;
         fk.startRound(n);
