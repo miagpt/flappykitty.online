@@ -253,7 +253,12 @@ if (exists('sw.js')) {
     двадцать: 20, двадцати: 20, двадцатью: 20,
   };
   const ORD = { первого: 1, второго: 2, третьего: 3, четвёртого: 4, пятого: 5, шестого: 6, седьмого: 7, восьмого: 8, девятого: 9, десятого: 10, одиннадцатого: 11, двенадцатого: 12, двадцатого: 20 };
-  const num = (w) => (/^\d+$/.test(w) ? +w : WORDS[w.toLowerCase()]);
+  // «двадцать восемь» — два слова; считаем сумму, одиночные слова тоже понимаем
+  const num = (w) => {
+    if (/^\d+$/.test(w)) return +w;
+    const parts = w.toLowerCase().split(/\s+/).map((x) => WORDS[x]);
+    return parts.some((x) => x == null) ? undefined : parts.reduce((a, b) => a + b, 0);
+  };
   const texts = [...pages.map(rel), 'README.md', 'AGENTS.md', 'docs/PLAN.md', 'docs/PROJECT.md'].filter(exists).map((f) => [f, read(f)]);
   // Что считаем: слово после числа и какие числа для него верны.
   // История проекта («было шесть уровней», «версия с десятью уровнями») в сверку не попадает: такие строки помечены словами «было», «раньше», «прежн», «стар», «v1».
@@ -266,15 +271,29 @@ if (exists('sw.js')) {
     [/(?<![\wа-яё.,-])(\d+|[а-яё]+)\s+запис(?:ок|ками|ках)(?![а-яё])/gi, [CONFIG.notes.length, ...COUNTS_OF_LEVELS], `записок ${CONFIG.notes.length}`],
     // «два письма», «двух писем»
     [/(?<![\wа-яё.,-])(\d+|[а-яё]+)\s+пис(?:ьма|ем|ьмами|ьмах)(?![а-яё])/gi, [CONFIG.letters.length], `писем ${CONFIG.letters.length}`],
+    // «записку — их двадцать», «письмо — их два»: счёт после тире, без слова рядом
+    [/(?<![\wа-яё.,-])(?:их|их\s+всего)\s+((?:\d+)|(?:(?:двадцать|тридцать)\s+)?[а-яё]+)(?=[\s.,;:!?)]|$)/gi, null, ''],
   ];
   const HISTORY = /был[оиа]?\b|раньше|прежн|стар[аоы]|перв(?:ой|ая) верси|v1\b|→/i;
   for (const [file, text] of texts) {
     for (const raw of text.split('\n')) {
       if (HISTORY.test(raw)) continue;
-      const line = raw.replace(/«[^»]*»/g, '«…»'); // цитаты (например, заголовок личной записки) не сверяем
+      // теги разметки не мешают: «<p>…записку — их двадцать.</p>» — обычная строка текста
+      const line = raw.replace(/<[^>]+>/g, ' ').replace(/«[^»]*»/g, '«…»'); // цитаты (заголовки личных записок) не сверяем
       for (const [re, ok, hint] of COUNTS) {
         for (const m of line.matchAll(re)) {
           const n = num(m[1]);
+          // «их двадцать» само по себе непонятно, о чём: сверяем с тем, что стоит перед тире
+          if (!ok) {
+            const before = line.slice(0, m.index);
+            const tail = before.replace(/[\s—–-]+$/, '');
+            const noun = /записк\S*$/i.test(tail) ? 'notes' : /(?:^|[^\wа-яё])пис(?:ьм\S*|ем|ьма|ьмо)$/i.test(tail) ? 'letters' : null;
+            const right = noun === 'notes' ? CONFIG.notes.length : noun === 'letters' ? CONFIG.letters.length : null;
+            if (right != null && n != null && n !== right) {
+              err(file, `«${m[0]}» — а ${noun === 'notes' ? 'записок' : 'писем'} ${right}`);
+            }
+            continue;
+          }
           if (n != null && !ok.includes(n)) err(file, `«${m[0]}» — а ${hint}`);
         }
       }

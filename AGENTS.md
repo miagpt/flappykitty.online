@@ -88,6 +88,7 @@ CHROME_PATH=/usr/bin/google-chrome npm run test:e2e   # свой Chrome вмес
 
 - любая правка — `npm test`;
 - правка HTML, CSS, `main.js`, `site.js`, `love.js`, `render.js`, `audio.js` — ещё и `npm run test:e2e`;
+- в среде без браузера (нет Chromium) вместо `test:e2e` — `npm i --no-save jsdom && npm run test:dom`: сценарии экранов на jsdom (`tools/scenarios.mjs`). Каждый сценарий идёт отдельным процессом, потому что в Node модуль кэшируется на процесс, а в браузере — нет; одну страницу дважды в процессе не открыть (харнесс это запрещает);
 - правка `levels.js` или `sim.js` — смотри таблицу, которую печатает `npm run test:bot`: доля побед должна остаться выше 85%, иначе живому игроку будет тяжело.
 
 Особенности безголового браузера:
@@ -95,6 +96,12 @@ CHROME_PATH=/usr/bin/google-chrome npm run test:e2e   # свой Chrome вмес
 - Канвас рисуется программно и медленно. Не жди в тестах реального времени — проматывай игру через `window.__fk.sim.step()`, как это делает `fastForward` в `tools/e2e.mjs`.
 - Перед снимком экрана вызывай `window.__fk.freeze()`, иначе снимок может зависнуть.
 - Эмодзи-шрифта в CI нет. Не используй эмодзи как значки в интерфейсе — только SVG из набора в начале страницы.
+
+Особенности сценариев на jsdom (`tools/scenarios.mjs`):
+
+- Это не замена `e2e`: вёрстку, размеры и прокрутку jsdom не видит. Он проверяет экраны и сохранение — то, что ломается при правках логики.
+- Экраны меняются по таймерам (`setTimeout` в `onEvent`, звёзды, конверт), поэтому после нажатия жди `waitScreen`/`wait`, а не `await` один раз.
+- Победу и проигрыш проматывает `fastForward(fk, 'win'|'lose')`: он гоняет `sim.step()` и отдаёт события в `fk.onEvent`. `jsdom` нужен только для этих сценариев и в самом сайте зависимостей нет.
 
 ## Карта проекта
 
@@ -121,7 +128,7 @@ assets/js/game/audio.js    звуки и музыка, синтез через W
 assets/js/game/main.js     экраны, кнопки, управление, игровой цикл
 assets/img/…             skins, stickers, gallery, worlds, shots, icons, og.jpg
 assets/fonts/            Nunito, Caveat, Pacifico (woff2) и лицензия
-tools/                   unit-test, check-site, bot-test, e2e, serve, set-url (адрес в превью для мессенджеров)
+tools/                   unit-test, check-site, bot-test, scenarios + dom-harness, e2e, serve, set-url (адрес в превью)
 docs/PLAN.md             план владельца и очередь задач для агентов
 .github/workflows/ci.yml проверки на pull request и в main
 ```

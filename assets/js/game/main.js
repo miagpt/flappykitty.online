@@ -150,6 +150,11 @@ function go(name) {
   if (focusable && matchMedia('(hover: hover)').matches) focusable.focus({ preventScroll: true });
 }
 
+/** Бесконечный режим открывается после первого пройденного раунда (или сразу в режиме проверки). */
+function endlessOpen() {
+  return DEV || !!(save.data.levels[1] && save.data.levels[1].done);
+}
+
 function refreshMenu() {
   const d = save.data;
   $$('[data-wallet]').forEach((e) => (e.textContent = d.hearts));
@@ -158,10 +163,9 @@ function refreshMenu() {
   const started = Object.keys(d.levels).length > 0;
   $('#btnPlayLabel').textContent = allDone ? 'Играть снова' : started ? roundLabel(ROUNDS[next - 1]) : 'Играть';
   $('#btnPlay').classList.toggle('btn--long', started && !allDone); // длинная подпись — шрифт мельче, без переноса
-  const endlessOpen = DEV || (d.levels[1] && d.levels[1].done);
   const be = $('#btnEndless');
-  be.setAttribute('aria-disabled', endlessOpen ? 'false' : 'true');
-  $('use', be).setAttribute('href', endlessOpen ? '#i-infinity' : '#i-lock');
+  be.setAttribute('aria-disabled', endlessOpen() ? 'false' : 'true');
+  $('use', be).setAttribute('href', endlessOpen() ? '#i-infinity' : '#i-lock');
   const best = $('#menuBest');
   best.hidden = !d.best;
   best.textContent = `Рекорд: ${d.best}`;
@@ -271,7 +275,7 @@ function attract() {
   sound.setTheme(sim.theme);
 }
 
-/** Экран «Уровни»: два уровня, в каждом десять раундов и письмо в конце. */
+/** Экран «Уровни»: три уровня, в первых двух по десять раундов, в третьем восемь, в конце каждого — письмо. */
 function renderLevels() {
   const d = save.data;
   const box = $('#levelList');
@@ -422,7 +426,7 @@ function renderBeach() {
       li.appendChild(name);
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn btn--small ' + (worn ? 'btn--gold' : owned ? 'btn--ghost' : 'btn--ghost');
+      b.className = 'btn btn--small' + (worn ? ' btn--gold' : ' btn--ghost');
       if (!open) {
         b.textContent = 'Скоро';
         b.disabled = true;
@@ -493,7 +497,7 @@ function renderSkins() {
     hint.textContent = s.hint;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn--small ' + (on ? 'btn--gold' : owned ? 'btn--ghost' : d.hearts >= s.price ? '' : 'btn--ghost');
+    b.className = 'btn btn--small' + (on ? ' btn--gold' : owned || d.hearts < s.price ? ' btn--ghost' : '');
     if (on) {
       b.textContent = 'Надето';
       b.disabled = true;
@@ -1306,11 +1310,16 @@ function frame(now) {
   renderer.draw(sim, running ? viewDt : 0);
 }
 
-// крючки для отладки и автотестов
+// Крючки для отладки и автотестов: небольшой пульт для проверок в tools/scenarios.mjs —
+// состояние и переходы экранов. На игру не влияет, живёт только для проверок.
 window.__fk = {
   get sim() { return sim; },
   get screen() { return screen; },
-  go, startRound, startEndless, beginPlay, showWin, showNote, save, renderer, sound,
+  get mode() { return mode; },
+  get roundId() { return roundId; },
+  get dev() { return DEV; },
+  get endlessOpen() { return endlessOpen(); },
+  go, startRound, startEndless, beginPlay, showWin, showNote, save, renderer, sound, onEvent,
   freeze(v = true) { frozen = v; },
 };
 
