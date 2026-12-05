@@ -1712,7 +1712,8 @@
   }
   /* Вступление к раунду на телефоне боком: история раунда и подсказка длиннее, чем на первых двух
      уровнях, и в один столбик окно перестало помещаться. Панель шире кадра не станет — переносим
-     подсказку вправо от истории, как в окнах победы и проигрыша. */
+     подсказку вправо от истории, как в окнах победы и проигрыша. Кнопки тоже справа: это экономит
+     две строки (55 px), которых на 640×360 и не хватало. */
   .screen--bottom .panel {
     width: min(100%, 620px);
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -1731,9 +1732,14 @@
     text-align: left;
   }
   .screen--bottom .panel > .panel__actions {
-    grid-column: 1 / -1;
-    justify-content: center;
-    margin-top: 2px;
+    grid-column: 2;
+    grid-row: 4 / span 2;
+    align-self: end;
+    margin-top: 0;
+  }
+  .screen--bottom .panel > .panel__actions .btn {
+    min-height: 44px;
+    font-size: 1rem;
   }
   /* самый узкий боковой кадр (568×320): ширина кадра 480 px, панель 448 px, колонки по ~200 px.
      Здесь даже две колонки не спасают — тексты третьего уровня длиннее, поэтому мельче и плотнее. */
@@ -1760,14 +1766,20 @@
     .screen--bottom .panel > .panel__actions .btn {
       min-height: 38px;
     }
-    /* на 480 px ширины подсказка справа всё равно не помещается: ящик на всю ширину, текст под ним */
+    /* на 480 px ширины две колонки не помещаются: ящик текста на всю ширину, под ним кнопки */
+    .screen--bottom .panel {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .screen--bottom .panel > .tip {
       grid-column: 1 / -1;
       grid-row: auto;
       align-self: auto;
     }
-    .screen--bottom .panel {
-      grid-template-columns: minmax(0, 1fr);
+    .screen--bottom .panel > .panel__actions {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      justify-content: center;
+      margin-top: 2px;
     }
   }
 }
