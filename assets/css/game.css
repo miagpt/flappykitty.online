@@ -1760,6 +1760,15 @@
     .screen--bottom .panel > .panel__actions .btn {
       min-height: 38px;
     }
+    /* на 480 px ширины подсказка справа всё равно не помещается: ящик на всю ширину, текст под ним */
+    .screen--bottom .panel > .tip {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      align-self: auto;
+    }
+    .screen--bottom .panel {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
