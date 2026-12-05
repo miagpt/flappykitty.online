@@ -526,7 +526,8 @@ await test('выход через паузу: собранные сердечк�
 await test('финал первого уровня: записка № 10, первое письмо в конверте, дальше — уровень 2', async (track) => {
   const levels = {};
   for (let i = 1; i < PER; i++) levels[i] = { done: true, stars: 3, hearts: 20 };
-  const page = track(await game({ save: { rounds: TOTAL, levels, notes: upTo(PER - 1), seenNotes: upTo(PER - 1), plays: 9 } }));
+  // финал первого уровня: раунды 1–9 пройдены, десятый — следующий
+  const page = track(await game({ save: { rounds: PER - 1, levels, notes: upTo(PER - 1), seenNotes: upTo(PER - 1), plays: 9 } }));
   equal(await text(page, '#btnPlayLabel'), `Уровень 1 · раунд ${PER}`, 'главная кнопка');
   await page.click('#btnLevels');
   await waitScreen(page, 'levels');
@@ -575,7 +576,7 @@ await test('финал первого уровня: записка № 10, пе�
 
 await test('финал второго уровня: последняя записка уровня, потом письмо; меню предлагает играть дальше', async (track) => {
   const levels = {};
-  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 };
+  for (let i = 1; i < PER * 2; i++) levels[i] = { done: true, stars: 2, hearts: 20 }; // 1–19: двадцатый не пройден
   // проходим именно письмо второго уровня: раунды 11–19 пройдены, двадцатый — нет
   const page = track(await game({ save: { rounds: PER * 2, levels, notes: upTo(PER * 2 - 1), seenNotes: upTo(PER * 2 - 1), plays: 9 } }));
   equal(await text(page, '#btnPlayLabel'), roundLabel(PER * 2), 'главная кнопка ведёт на финал второго уровня');
@@ -663,7 +664,7 @@ await test('финал второго уровня: последняя запи�
 
 await test('финал третьего уровня: последняя записка, третье письмо; меню предлагает играть снова, всё открыто', async (track) => {
   const levels = {};
-  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 };
+  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 }; // 1–27: финал третьего уровня не пройден
   const page = track(await game({ save: { rounds: TOTAL, levels, notes: upTo(TOTAL - 1), seenNotes: upTo(TOTAL - 1), plays: 9 } }));
   equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
   await page.click('#btnPlay');
@@ -967,8 +968,12 @@ await test('пляжная полка: закрыта до третьего ур
   const closedButtons = await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__item .btn')].map((b) => `${b.textContent.trim()}${b.disabled ? '*' : ''}`));
   equal(new Set(closedButtons), new Set(['Скоро*']), 'вместо покупки — неактивное «Скоро»');
   equal(await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__slot h4')].map((h) => h.textContent)), ['Купальник', 'Панамка', 'Очки', 'Аксессуар'], 'четыре полки');
+  // до третьего уровня игра не трогает пляжные поля: их просто нет (и это нормально)
   const closedSave = await stored(closed);
-  equal([closedSave.beach, closedSave.beachItems], [{ swim: null, hat: null, glasses: null, trinket: null }, []], 'в сохранении пустой набор');
+  assert(
+    !closedSave.beach && !closedSave.beachItems,
+    `до третьего уровня пляжных полей в сохранении нет: ${JSON.stringify([closedSave.beach, closedSave.beachItems])}`
+  );
   await closed.close();
 
   // третий уровень открыт (первый раунд доступен): покупаем купальник и панамку
@@ -1171,7 +1176,8 @@ await test('длинные подписи: «Уровень 3 · раунд 8» 
     assert((await oneLine(page, '#introEyebrow')).fits, `вступление ${w}×${h}: строка над названием вылезла за панель`);
 
     // последний раунд уровня 3 никуда не ведёт — проверяем раунды перед письмами и внутри уровней
-    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [PER + 1, `Дальше · раунд ${perLevel(2)}`], [TOTAL - 1, `Дальше · раунд ${perLevel(3)}`]]) {
+    // на победе последний раунд уровня ведёт в следующий уровень, остальные — на следующий раунд
+    for (const [id, want] of [[PER, 'Дальше · уровень 2'], [PER * 2, 'Дальше · уровень 3'], [PER + 1, 'Дальше · раунд 2'], [TOTAL - 1, 'Дальше · раунд 7']]) {
       await page.evaluate((n) => {
         const fk = window.__fk;
         fk.startRound(n);
