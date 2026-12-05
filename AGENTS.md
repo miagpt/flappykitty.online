@@ -112,6 +112,8 @@ assets/js/storage.js     сохранение: объект save
 assets/js/site.js        шапка (кошелёк) и просмотр фото в альбоме
 assets/js/love.js        страница записок: уровень → записки его раундов → письмо
 assets/js/game/levels.js   LEVELS (уровни), ROUNDS (раунды), SKINS, POWERUPS — все числа баланса
+assets/js/game/beach.js    пляжный гардероб: слоты, вещи, цены; cleanBeach() для сохранения
+assets/js/game/beach-layers.js  как рисовать вещи на Мие и в превью полки
 assets/js/game/sim.js      правила: физика, ворота, столкновения, бонусы. Чистая логика
 assets/js/game/themes.js   фон и колонны каждого раунда; темы третьего уровня — в themes-phuket.js
 assets/js/game/render.js   отрисовка на холсте, частицы
