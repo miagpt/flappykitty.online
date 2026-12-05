@@ -1235,7 +1235,27 @@ await test('длинные подписи: «Уровень 3 · раунд 8» 
     await page.evaluate((id) => window.__fk.startRound(id), TOTAL);
     await waitScreen(page, 'intro');
     await settle(page);
-    equal(await panel('intro'), { top: true, fitsAtOnce: true, reach: true }, `вступление боком ${w}×${h}`);
+    const introPanel = await panel('intro');
+    equal(
+      introPanel,
+      { top: true, fitsAtOnce: true, reach: true },
+      `вступление боком ${w}×${h}: ${JSON.stringify(introPanel)} ` +
+        JSON.stringify(await page.evaluate(() => {
+          const scr = document.querySelector('.screen[data-name="intro"]');
+          const p = scr.querySelector('.panel');
+          const cs = getComputedStyle(p);
+          return {
+            panel: [Math.round(p.getBoundingClientRect().width), Math.round(p.getBoundingClientRect().height)],
+            stage: Math.round(document.getElementById('stage').getBoundingClientRect().width),
+            cols: cs.gridTemplateColumns,
+            story: Math.round(document.getElementById('introStory').getBoundingClientRect().height),
+            tip: Math.round(document.getElementById('introTip').getBoundingClientRect().height),
+            title: Math.round(document.getElementById('introName').getBoundingClientRect().height),
+            actions: Math.round(scr.querySelector('.panel__actions').getBoundingClientRect().height),
+            fonts: [getComputedStyle(document.getElementById('introStory')).fontSize, getComputedStyle(document.getElementById('introStory')).lineHeight],
+          };
+        }))
+    );
     await page.evaluate(() => {
       const fk = window.__fk;
       fk.beginPlay();
