@@ -248,8 +248,9 @@ export class Renderer {
         this.burst(sx, sy, 6, ['#FFFFFF', '#8FD3F4'], 150, 'puff');
         break;
       case 'mangoSticky': {
-        for (let i = 0; i < 8; i++) this.spark(x, y, '#FFB33A', 1);
-        this.text(x, y - 44, 'Блин!', '#FFC94A');
+        // искры и подпись летят от места, где лежал блин (sx, sy — координаты события)
+        this.burst(sx, sy, 8, ['#FFB33A', '#FFE9A6', '#8A6242'], 170, 'spark');
+        this.text(sx, sy - 40, '+4', '#FFC94A');
         break;
       }
       case 'coconut':
