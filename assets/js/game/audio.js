@@ -6,7 +6,8 @@ const ROOTS = {
   email: 3, // музыка второго письма
   attic: -7, vacuum: 1, yarn: 6, bath: 8, street: -4, bakery: 3, toybox: 5, fireplace: -2, storm: -9, dawn: 2,
   // ---- третий уровень: Пхукет ----
-  airport: 5, typhoon: -4, runway: 7, patong: 2, longtail: 9, karon: 0, oldtown: -2, promthep: 4,
+  airport: 5, typhoon: -4, runway: 7, patong: 2, longtail: 9, karon: 0, oldtown: -2,
+  nightmarket: -1, bigbuddha: 7, promthep: 4,
   letter3: 1, // музыка третьего письма
 };
 // Характер музыки по мирам. Чего нет в таблице — играет как «шкатулка» по умолчанию (100 ударов, мажор).
@@ -43,6 +44,8 @@ const STYLE = {
   longtail: { bpm: 96, high: 12, arp: [0, 2, 1, 0, 2, 1, 2, 1], len: 0.46 }, // лодка и лагуна
   karon: { bpm: 104, minor: true, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.36, wave: 'triangle' }, // море сильнее
   oldtown: { bpm: 112, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.26, wave: 'square' }, // фестиваль
+  nightmarket: { bpm: 120, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.26, wave: 'square' }, // гомон и огни
+  bigbuddha: { bpm: 84, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.8, wave: 'triangle' }, // ветер и простор
   promthep: { bpm: 72, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 1, wave: 'sine' }, // рассвет
   letter3: { bpm: 68, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 1.2, wave: 'sine' }, // третье письмо
 };
@@ -430,6 +433,16 @@ export class Sound {
         // кокос: глухой стук и всплеск
         this.tone(180, 0.14, { type: 'triangle', vol: 0.12, to: 110 });
         this.noise(0.12, { vol: 0.08, freq: 900, q: 0.5 });
+        break;
+      case 'scooter':
+        // скутер на рынке: гудок и тарахтение мотора
+        this.tone(660, 0.1, { type: 'square', vol: 0.05 });
+        this.tone(520, 0.14, { type: 'square', vol: 0.045, delay: 0.1 });
+        this.noise(0.3, { vol: 0.08, freq: 420, q: 0.6, type: 'lowpass', delay: 0.05 });
+        break;
+      case 'mangoSticky':
+        // манговый блин: мягкий перезвон и довольное «мяу» на два тона
+        [84, 88, 91].forEach((n, i) => this.tone(midi(n), 0.2, { type: 'sine', vol: 0.08, delay: i * 0.06 }));
         break;
       case 'mango':
         // шейк: звон льда в стакане

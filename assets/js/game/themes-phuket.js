@@ -1,4 +1,4 @@
-/* Восемь миров третьего уровня «Однажды в Пхукете».
+/* Десять миров третьего уровня «Однажды в Пхукете».
    Отдельный файл: themes.js и так большой, а глава 3 живёт по своим правилам.
    Каждая тема — { name, ambient, hud, sky, far, ground, column }; колонна рисуется
    в прямоугольнике x,y,w,h, capAt = 'top' | 'bottom' — с какой стороны просвет. */
@@ -264,6 +264,73 @@ function chedi(ctx, x, baseY, w, h) {
   ctx.fillStyle = '#FFE7A8';
   ctx.beginPath();
   ctx.arc(x, baseY - h * 1.28, w * 0.05, 0, TAU);
+  ctx.fill();
+}
+
+
+/** Грибная лампа над прилавком ночного рынка. */
+function marquee(ctx, x, y, w) {
+  ctx.fillStyle = 'rgba(255,214,150,.55)';
+  ctx.fillRect(x, y, w, 6);
+  for (let k = 0; k < 3; k++) {
+    const lx = x + 34 + k * ((w - 68) / 2);
+    ctx.fillStyle = '#FFD98A';
+    ctx.beginPath();
+    ctx.arc(lx, y + 22, 7, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,200,.22)';
+    ctx.beginPath();
+    ctx.arc(lx, y + 22, 15, 0, TAU);
+    ctx.fill();
+  }
+}
+
+/** Прилавок ночного рынка: тент в полоску, лотки и пар над сковородой. */
+function stall(ctx, x, baseY, w, a, b) {
+  ctx.fillStyle = '#3E3244';
+  ctx.fillRect(x + 6, baseY - 96, w - 12, 96);
+  // тент в полоску
+  for (let k = 0; k < 6; k++) {
+    ctx.fillStyle = k % 2 ? a : b;
+    ctx.beginPath();
+    ctx.moveTo(x + 2 + (k * (w - 4)) / 6, baseY - 150);
+    ctx.lineTo(x + 2 + ((k + 1) * (w - 4)) / 6, baseY - 150);
+    ctx.lineTo(x + 2 + ((k + 1) * (w - 4)) / 6, baseY - 102);
+    ctx.lineTo(x + 2 + (k * (w - 4)) / 6, baseY - 102);
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (let k = 0; k < 4; k++) {
+    ctx.fillStyle = 'rgba(255,214,150,.85)';
+    ctx.beginPath();
+    ctx.arc(x + 18 + k * ((w - 36) / 3), baseY - 92, 3.4, 0, TAU);
+    ctx.fill();
+  }
+  // пар
+  ctx.strokeStyle = 'rgba(255,240,214,.22)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.4, baseY - 88);
+  ctx.quadraticCurveTo(x + w * 0.3, baseY - 112, x + w * 0.42, baseY - 128);
+  ctx.stroke();
+}
+
+/** Чеди-ориентир: белый столб с золотым шпилем (для смотровой у Биг Будды). */
+function spire(ctx, x, baseY, h) {
+  ctx.fillStyle = '#F3EADC';
+  ctx.fillRect(x - 12, baseY - h, 24, h);
+  ctx.fillStyle = '#E3D2B6';
+  ctx.fillRect(x - 4, baseY - h, 8, h);
+  ctx.fillStyle = '#EBC66A';
+  ctx.beginPath();
+  ctx.moveTo(x - 18, baseY - h);
+  ctx.lineTo(x, baseY - h - 54);
+  ctx.lineTo(x + 18, baseY - h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,238,186,.8)';
+  ctx.beginPath();
+  ctx.arc(x, baseY - h - 60, 5, 0, TAU);
   ctx.fill();
 }
 
@@ -942,6 +1009,284 @@ export const PHUKET_THEMES = {
         ctx.fillStyle = 'rgba(255,226,190,.7)';
         ctx.beginPath();
         ctx.ellipse(x + w / 2, y + h, w / 2, 9, 0, 0, TAU);
+        ctx.fill();
+      }
+    },
+  },
+
+
+  /* ---------- 29. Ночной рынок: тук-туки, прилавки, гирлянды ---------- */
+  nightmarket: {
+    name: 'Ночной рынок',
+    ambient: 'lanterns',
+    hud: '#FFF0D8',
+    dark: true,
+    sky(ctx, W, VH) {
+      ctx.fillStyle = vgrad(ctx, 0, G, ['#241E38', '#3A2C4E', '#5E3E52']);
+      ctx.fillRect(0, -90, W, VH + 90);
+      // звёзды
+      for (let i = 0; i < 34; i++) {
+        const a = hash(i + 3) * 0.6 + 0.25;
+        ctx.fillStyle = `rgba(255,244,220,${a})`;
+        ctx.beginPath();
+        ctx.arc(hash(i + 11) * W, hash(i + 29) * (G - 300), 1.7, 0, TAU);
+        ctx.fill();
+      }
+    },
+    far(ctx, W, scroll) {
+      // дальние ряды прилавков
+      tile(W, scroll, 0.08, 200, (x, i) => {
+        stall(ctx, x + 10, G - 6, 168, ['#D86A6A', '#C9A05A', '#7FA8B8', '#C88AA8'][i % 4], 'rgba(255,250,238,.9)');
+      }, 100);
+      // гирлянда лампочек над улицей
+      tile(W, scroll, 0.3, 240, (x, i) => {
+        ctx.strokeStyle = 'rgba(255,220,160,.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, 118);
+        ctx.quadraticCurveTo(x + 60, 152, x + 120, 118);
+        ctx.quadraticCurveTo(x + 180, 152, x + 240, 118);
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const lx = x + 20 + k * 40;
+          const ly = 128 + Math.sin((k / 6) * Math.PI * 2) * 8;
+          ctx.fillStyle = ['#FFD98A', '#FFB0A0', '#FFE7B0'][k % 3];
+          ctx.beginPath();
+          ctx.arc(lx, ly, 5.5, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,220,160,.16)';
+          ctx.beginPath();
+          ctx.arc(lx, ly, 12, 0, TAU);
+          ctx.fill();
+        }
+      }, 120);
+      // тук-тук с цветной подсветкой
+      tile(W, scroll, 0.16, 460, (x, i) => {
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#2F8FA8';
+        rr(ctx, x + 40, G - 116, 150, 58, 14);
+        ctx.fill();
+        ctx.fillStyle = '#F2C84A';
+        rr(ctx, x + 40, G - 92, 150, 12, 5);
+        ctx.fill();
+        ctx.fillStyle = '#2A6E82';
+        rr(ctx, x + 68, G - 158, 96, 44, 10);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,240,200,.7)';
+        rr(ctx, x + 76, G - 152, 34, 28, 6);
+        ctx.fill();
+        rr(ctx, x + 118, G - 152, 34, 28, 6);
+        ctx.fill();
+        ctx.fillStyle = '#221B2C';
+        ctx.beginPath();
+        ctx.arc(x + 76, G - 56, 17, 0, TAU);
+        ctx.arc(x + 154, G - 56, 17, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#FF8FB0';
+        ctx.beginPath();
+        ctx.arc(x + 46, G - 120, 5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#8FE6FF';
+        ctx.beginPath();
+        ctx.arc(x + 184, G - 120, 5, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }, 230);
+      // тёплое зарево над рынком
+      const glow = ctx.createRadialGradient(W * 0.5, G - 130, 50, W * 0.5, G - 130, W * 0.9);
+      glow.addColorStop(0, 'rgba(255,170,110,.2)');
+      glow.addColorStop(1, 'rgba(255,170,110,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, G);
+    },
+    ground(ctx, W, VH, scroll) {
+      ctx.fillStyle = '#443248';
+      ctx.fillRect(0, G, W, VH - G);
+      ctx.fillStyle = '#6A4F63';
+      ctx.fillRect(0, G, W, 7);
+      tile(W, scroll, 1, 90, (x, i) => {
+        ctx.fillStyle = i % 2 ? 'rgba(255,196,130,.16)' : 'rgba(255,240,210,.1)';
+        ctx.fillRect(x + 6, G + 20 + (i % 3) * 13, 62, 5);
+      }, 45);
+    },
+    column(ctx, x, y, w, h, capAt, seed) {
+      // колонна — шест с гирляндой лампочек и флажками
+      ctx.fillStyle = hgrad(ctx, x, x + w, ['#3B3040', '#5A4A58', '#3B3040']);
+      ctx.fillRect(x + w * 0.34, y, w * 0.32, h);
+      for (let k = 0; k < 6; k++) {
+        const yy = y + (h * (k + 0.5)) / 6;
+        ctx.fillStyle = ['#FFD98A', '#FFB0A0', '#FFE7B0'][k % 3];
+        ctx.beginPath();
+        ctx.arc(x + w / 2, yy, w * 0.11, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,220,160,.14)';
+        ctx.beginPath();
+        ctx.arc(x + w / 2, yy, w * 0.24, 0, TAU);
+        ctx.fill();
+      }
+      if (capAt === 'top') {
+        marquee(ctx, x - 6, y - 6, w + 12);
+      } else {
+        ctx.fillStyle = 'rgba(255,196,130,.35)';
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h, w / 2, 8, 0, 0, TAU);
+        ctx.fill();
+      }
+    },
+  },
+
+  /* ---------- 30. Биг Будда: лестница, смотровая, ветер ---------- */
+  bigbuddha: {
+    name: 'Биг Будда',
+    ambient: 'pollen',
+    hud: '#4A4038',
+    sky(ctx, W, VH) {
+      ctx.fillStyle = vgrad(ctx, 0, G, ['#9FD0EC', '#C8E6F2', '#F2F4E8']);
+      ctx.fillRect(0, -90, W, VH + 90);
+      // солнце над заливом
+      ctx.fillStyle = 'rgba(255,248,222,.9)';
+      ctx.beginPath();
+      ctx.arc(W * 0.24, G - 250, 52, 0, TAU);
+      ctx.fill();
+      // лёгкие облака
+      for (let i = 0; i < 5; i++) {
+        const cx = hash(i + 7) * W;
+        const cy = 90 + hash(i + 21) * 150;
+        ctx.fillStyle = 'rgba(255,255,255,.5)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 46, 16, 0, 0, TAU);
+        ctx.ellipse(cx + 30, cy - 10, 32, 14, 0, 0, TAU);
+        ctx.fill();
+      }
+    },
+    far(ctx, W, scroll) {
+      // Статуя — ориентир на горизонте: стоит на месте, как солнце, а не уезжает с декорациями.
+      // Силуэт собран из простых форм: постамент, колени, плечи, голова, ушниша и золотой нимб.
+      const bx = W * 0.64;
+      const by = G - 210;
+      // холм под статуей
+      ctx.fillStyle = 'rgba(150,190,180,.5)';
+      ctx.beginPath();
+      ctx.moveTo(bx - 300, G);
+      ctx.quadraticCurveTo(bx, G - 150, bx + 300, G);
+      ctx.closePath();
+      ctx.fill();
+      // нимб за головой
+      ctx.fillStyle = 'rgba(255,240,190,.75)';
+      ctx.beginPath();
+      ctx.arc(bx, by - 118, 54, 0, TAU);
+      ctx.fill();
+      // постамент
+      ctx.fillStyle = 'rgba(226,232,226,.95)';
+      ctx.beginPath();
+      ctx.moveTo(bx - 74, by - 10);
+      ctx.lineTo(bx + 74, by - 10);
+      ctx.lineTo(bx + 96, by + 40);
+      ctx.lineTo(bx - 96, by + 40);
+      ctx.closePath();
+      ctx.fill();
+      // колени и тело
+      ctx.beginPath();
+      ctx.moveTo(bx - 92, by + 14);
+      ctx.quadraticCurveTo(bx - 54, by - 46, bx - 30, by - 52);
+      ctx.lineTo(bx + 30, by - 52);
+      ctx.quadraticCurveTo(bx + 54, by - 46, bx + 92, by + 14);
+      ctx.closePath();
+      ctx.fill();
+      // плечи
+      ctx.beginPath();
+      ctx.moveTo(bx - 52, by - 44);
+      ctx.quadraticCurveTo(bx, by - 92, bx + 52, by - 44);
+      ctx.closePath();
+      ctx.fill();
+      // голова
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 96, 30, 34, 0, 0, TAU);
+      ctx.fill();
+      // ушниша (шишка на голове)
+      ctx.beginPath();
+      ctx.moveTo(bx - 11, by - 124);
+      ctx.quadraticCurveTo(bx, by - 156, bx + 11, by - 124);
+      ctx.closePath();
+      ctx.fill();
+      // тень на правой половине, чтобы силуэт не был плоским
+      ctx.fillStyle = 'rgba(186,200,196,.9)';
+      ctx.beginPath();
+      ctx.ellipse(bx + 34, by - 24, 30, 52, 0.1, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(bx + 12, by - 96, 15, 32, 0, 0, TAU);
+      ctx.fill();
+      // маленькие шпили храма у подножия
+      for (let k = 0; k < 3; k++) {
+        const sx = bx + 120 + k * 74;
+        ctx.fillStyle = 'rgba(214,222,218,.9)';
+        ctx.fillRect(sx - 5, by + 92, 10, 30);
+        ctx.fillStyle = 'rgba(226,188,116,.9)';
+        ctx.beginPath();
+        ctx.moveTo(sx - 12, by + 92);
+        ctx.lineTo(sx, by + 62);
+        ctx.lineTo(sx + 12, by + 92);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // холмы и море внизу
+      tile(W, scroll, 0.1, 320, (x, i) => {
+        ctx.fillStyle = 'rgba(122,168,140,.55)';
+        ctx.beginPath();
+        ctx.moveTo(x, G);
+        ctx.quadraticCurveTo(x + 120, G - 130 - hash(i) * 60, x + 320, G);
+        ctx.fill();
+      }, 160);
+      ctx.fillStyle = 'rgba(140,198,214,.55)';
+      ctx.fillRect(0, G - 34, W, 34);
+      // золотые шпили
+      tile(W, scroll, 0.2, 380, (x) => spire(ctx, x + 180, G - 20, 120), 190);
+      // пальмы по краю
+      tile(W, scroll, 0.26, 300, (x, i) => palm(ctx, x + 150, G - 4, 130 + hash(i) * 40, 0.2), 150);
+    },
+    ground(ctx, W, VH, scroll) {
+      ctx.fillStyle = '#E4DFD2';
+      ctx.fillRect(0, G, W, VH - G);
+      ctx.fillStyle = '#F4F1E6';
+      ctx.fillRect(0, G, W, 8);
+      tile(W, scroll, 1, 120, (x, i) => {
+        ctx.fillStyle = 'rgba(180,172,156,.35)';
+        ctx.fillRect(x + 4, G + 18, 112, 3);
+        ctx.fillRect(x + 4, G + 40, 112, 3);
+        ctx.fillStyle = i % 2 ? 'rgba(210,204,188,.5)' : 'rgba(240,236,226,.6)';
+        ctx.fillRect(x + 8, G + 22, 48, 14);
+      }, 60);
+    },
+    column(ctx, x, y, w, h, capAt, seed) {
+      // колонна — мраморная балюстрада с золотой чашей
+      ctx.fillStyle = hgrad(ctx, x, x + w, ['#DCD6C6', '#F6F3E8', '#DCD6C6']);
+      ctx.fillRect(x + 12, y, w - 24, h);
+      for (let k = 0; k * 46 < h; k++) {
+        ctx.strokeStyle = 'rgba(176,168,150,.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 16, y + 22 + k * 46);
+        ctx.lineTo(x + w - 16, y + 22 + k * 46);
+        ctx.stroke();
+      }
+      colOutline(ctx, x + 12, y, w - 24, h, '#B9B2A0');
+      if (capAt === 'top') {
+        ctx.fillStyle = '#EBC66A';
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2 - 16, y);
+        ctx.lineTo(x + w / 2, y - 26);
+        ctx.lineTo(x + w / 2 + 16, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFF0C0';
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y - 30, 4.5, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(196,190,174,.55)';
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h, w / 2, 8, 0, 0, TAU);
         ctx.fill();
       }
     },

@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-10'; // пляжный гардероб: вторая полка одежды, beach.js и beach-layers.js
+const VERSION = 'fk-11'; // третий уровень на десять раундов: ночной рынок, Биг Будда и новые фото
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -74,6 +74,17 @@ const CORE = [
   'assets/img/gallery/bed-thumb.webp',
   'assets/img/gallery/wink-thumb.webp',
   'assets/img/gallery/selfie-thumb.webp',
+  // третий уровень — десять кадров поездки
+  'assets/img/gallery/airport-thumb.webp',
+  'assets/img/gallery/typhoon-thumb.webp',
+  'assets/img/gallery/runway-thumb.webp',
+  'assets/img/gallery/patong-thumb.webp',
+  'assets/img/gallery/longtail-thumb.webp',
+  'assets/img/gallery/karon-thumb.webp',
+  'assets/img/gallery/oldtown-thumb.webp',
+  'assets/img/gallery/tuk-tuk-thumb.webp',
+  'assets/img/gallery/buddha-thumb.webp',
+  'assets/img/gallery/promthep-thumb.webp',
 ];
 
 self.addEventListener('install', (event) => {

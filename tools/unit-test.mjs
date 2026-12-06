@@ -19,12 +19,13 @@ globalThis.localStorage = {
 
 // Список опасностей, которые умеет и симулировать, и рисовать игра.
 // Новая опасность попадает сюда только вместе с ветками в sim.js и render.js.
+const TREATS = ['mangoSticky'];
 const HAZARDS = [
   'drop', 'balloon', 'cucumber', 'wind', 'rain', 'frog', 'yarn', 'bat',
   'dust', 'roomba', 'bubble', 'bird', 'bun', 'soldier', 'ember', 'steam', 'lightning',
   // третий уровень: Пхукет
   'plane', 'jet', 'drone', 'umbrella', 'jetski', 'swell', 'monkey', 'jelly', 'rip', 'crab',
-  'firecracker', 'lantern', 'firework', 'swirl',
+  'firecracker', 'lantern', 'firework', 'swirl', 'scooter', 'coconut',
 ];
 const { Sim } = await import('../assets/js/game/sim.js');
 const { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, roundsInLevel, firstRoundOf, TOTAL_ROUNDS, SKINS, POWERUPS, WORLD, ENDLESS_THEMES, endlessParams } = await import('../assets/js/game/levels.js');
@@ -44,7 +45,8 @@ function test(name, fn) {
 
 const DT = 1 / 120;
 /** Автопилот: держится центра ближайшего просвета. */
-function fly(sim, { maxT = 300, onStep } = {}) {
+// Длинные раунды третьего уровня длятся дольше пяти минут модельного времени — запас нужен с избытком.
+function fly(sim, { maxT = 600, onStep } = {}) {
   sim.flap();
   let i = 0;
   while (sim.status !== 'won' && sim.status !== 'lost' && sim.t < maxT) {
@@ -72,7 +74,9 @@ test('раунды идут по порядку и ссылаются на су�
     assert.ok(l.name && l.tagline && l.story && l.tip, `у раунда ${l.id} нет названия, описания или подсказки`);
     assert.ok(l.gates >= 5 && l.gap >= 150 && l.speed > 0 && l.spacing >= 250, `странные параметры раунда ${l.id}`);
     for (const p of l.powerups) assert.ok(POWERUPS[p], `неизвестный бонус «${p}»`);
-    for (const h of l.hazards) assert.ok(HAZARDS.includes(h), `неизвестная опасность «${h}»`);
+    for (const h of l.hazards) {
+      assert.ok(HAZARDS.includes(h) || TREATS.includes(h), `неизвестная опасность «${h}»`);
+    }
   });
   assert.equal(ROUNDS.length, TOTAL_ROUNDS, 'раундов в сюжете — сколько обещают уровни');
   assert.equal(new Set(ROUNDS.map((l) => l.theme)).size, ROUNDS.length, 'у каждого раунда свой мир');
@@ -116,8 +120,8 @@ test('уровни: у каждого своё число раундов, ном
     expectedFirst += count;
   });
   if (LEVELS.length >= 3) {
-    assert.equal(roundsInLevel(3), 8, 'в третьем уровне восемь раундов');
-    assert.deepEqual(roundsOf(3).map((r) => r.id), [21, 22, 23, 24, 25, 26, 27, 28], 'третий уровень — раунды 21–28');
+    assert.equal(roundsInLevel(3), 10, 'в третьем уровне десять раундов');
+    assert.deepEqual(roundsOf(3).map((r) => r.id), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30], 'третий уровень — раунды 21–30');
   }
 });
 

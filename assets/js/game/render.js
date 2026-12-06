@@ -247,6 +247,12 @@ export class Renderer {
       case 'jetski':
         this.burst(sx, sy, 6, ['#FFFFFF', '#8FD3F4'], 150, 'puff');
         break;
+      case 'mangoSticky': {
+        // искры и подпись летят от места, где лежал блин (sx, sy — координаты события)
+        this.burst(sx, sy, 8, ['#FFB33A', '#FFE9A6', '#8A6242'], 170, 'spark');
+        this.text(sx, sy - 40, '+4', '#FFC94A');
+        break;
+      }
       case 'coconut':
         this.burst(sx, sy, 9, ['#8A6242', '#F4E6D0', '#FFFFFF'], 190, 'spark');
         this.text(sx, sy - 22, '+3', '#8A6242');
@@ -392,6 +398,7 @@ export class Renderer {
       else if (it.type === 'fish') this.fish(x, it.y + bob, t);
       else if (it.type === 'coconut') this.coconut(x, it.y + bob, t);
       else if (it.type === 'mango') this.mango(x, it.y + bob, t);
+      else if (it.type === 'mangoSticky') this.mangoSticky(x, it.y + bob, t);
       else if (it.type === 'shell') this.shell(x, it.y + bob, t);
       else this.powerup(x, it.y + bob, it.type, t);
     }
@@ -423,6 +430,7 @@ export class Renderer {
       else if (h.type === 'jet') this.jet(x, h, t);
       else if (h.type === 'drone') this.drone(x, h, t);
       else if (h.type === 'umbrella') this.beachUmbrella(x, h, t);
+      else if (h.type === 'scooter') this.scooter(x, h, t);
       else if (h.type === 'jetski') this.jetski(x, h, t);
       else if (h.type === 'monkey') this.monkey(x, h, t);
       else if (h.type === 'jelly') this.jelly(x, h, t);
@@ -1089,6 +1097,115 @@ export class Renderer {
     ctx.quadraticCurveTo(7, 4, -2, 4);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  scooter(x, h, t) {
+    // скутер с корзиной едет навстречу: фара мигает, за спиной развевается лента
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, h.y);
+    const bump = Math.sin(t * 9 + h.phase) * 1.6;
+    ctx.translate(0, bump);
+    // тень
+    ctx.fillStyle = 'rgba(40,20,30,.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 26, 6, 0, 0, TAU);
+    ctx.fill();
+    // корпус
+    ctx.fillStyle = '#E8674F';
+    rr(ctx, -26, -4, 44, 17, 7);
+    ctx.fill();
+    // корзина спереди
+    ctx.fillStyle = '#C9A060';
+    rr(ctx, -34, -14, 16, 14, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,84,40,.75)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-30, -9);
+    ctx.lineTo(-22, -9);
+    ctx.moveTo(-30, -4);
+    ctx.lineTo(-22, -4);
+    ctx.stroke();
+    // сиденье и руль
+    ctx.fillStyle = '#3A2A32';
+    rr(ctx, 2, -12, 16, 8, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#3A2A32';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -4);
+    ctx.lineTo(-14, -22);
+    ctx.lineTo(-4, -24);
+    ctx.stroke();
+    // колесо
+    ctx.fillStyle = '#241B22';
+    ctx.beginPath();
+    ctx.arc(-18, 16, 9, 0, TAU);
+    ctx.arc(12, 16, 9, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#8C7A82';
+    ctx.beginPath();
+    ctx.arc(-18, 16, 3.2, 0, TAU);
+    ctx.arc(12, 16, 3.2, 0, TAU);
+    ctx.fill();
+    // фара
+    const on = Math.sin(t * 8) > -0.2;
+    ctx.fillStyle = on ? '#FFF2B8' : 'rgba(255,242,184,.45)';
+    ctx.beginPath();
+    ctx.arc(-30, -2, 4.6, 0, TAU);
+    ctx.fill();
+    if (on) {
+      ctx.fillStyle = 'rgba(255,236,160,.18)';
+      ctx.beginPath();
+      ctx.moveTo(-30, -2);
+      ctx.lineTo(-64, -16);
+      ctx.lineTo(-64, 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // лента на багажнике
+    ctx.strokeStyle = 'rgba(255,150,190,.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(18, -8);
+    ctx.quadraticCurveTo(28, -4 + Math.sin(t * 6) * 4, 36, -12 + Math.sin(t * 6 + 1) * 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  mangoSticky(x, y, t) {
+    // манговый блин: тарелочка, золотистый рис и ломтики манго, сверху — палочка
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(t * 2 + x * 0.01) * 0.12);
+    ctx.fillStyle = 'rgba(255,246,214,.9)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 19, 6, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#FFF3CE';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 14, 8, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#FFC94A';
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.ellipse(-7 + k * 7, 1 - (k % 2) * 2, 6.5, 4, 0.35 - k * 0.3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath();
+    ctx.ellipse(-3, -2, 4, 2, 0.3, 0, TAU);
+    ctx.fill();
+    // палочка
+    ctx.strokeStyle = '#C9A060';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(4, -10);
+    ctx.lineTo(13, -18);
     ctx.stroke();
     ctx.restore();
   }

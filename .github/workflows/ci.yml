@@ -38,8 +38,17 @@ jobs:
         with:
           node-version: 22
       # Сценарии экранов на jsdom: сохраняются ли сердечки, открывается ли записка, работает ли гардероб.
-      # jsdom ставится только здесь, в самом сайте зависимостей нет.
-      - run: npm i --no-save --ignore-scripts jsdom
+      # jsdom ставится только здесь, в самом сайте зависимостей нет. Версия закреплена:
+      # у свежих jsdom тяжёлые транзитивные зависимости, и установка иногда падает на ровном месте.
+      - name: Ставим jsdom
+        run: |
+          for i in 1 2 3; do
+            if npm i --no-save --ignore-scripts jsdom@26; then exit 0; fi
+            echo "::warning::jsdom не установился с попытки $i, пробуем ещё раз"
+            sleep 5
+          done
+          echo "::error::jsdom не установился за три попытки"
+          exit 1
       - run: npm run test:dom
 
   e2e:

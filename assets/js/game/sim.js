@@ -72,6 +72,8 @@ const CRACKER_SPEED = 150;
 // Фейерверк: точка светится, потом залп — всё выше точки задевает, как молния
 const FIREWORK_WARN = 0.85;
 const FIREWORK_LIFE = 0.5;
+// Скутер на ночном рынке летит навстречу с корзиной, гудит заранее
+const SCOOTER_SPEED = 152;
 // Вертушка ветра крутит Мию по кругу
 const SWIRL_REACH = 150;
 const SWIRL_PULL = 620;
@@ -414,6 +416,12 @@ export class Sim {
       this.hazards.push({ type: 'firecracker', x: midX, mx: midX, y: cy, y0: cy, r: 9, phase: r() * 6.28, k: 0.8 + r() * 0.5 });
       midBusy = true;
     }
+    // Скутер: едет навстречу через рынок, мигает фарой и гудит.
+    // Держится в стороне от просвета: иначе бьёт в лоб там, где и так надо пролетать.
+    if (hz.includes('scooter') && !midBusy && chance(0.22)) {
+      this.hazards.push(oncoming('scooter', beside(78, 122), 17, SCOOTER_SPEED));
+      midBusy = true;
+    }
     // Небесный фонарик поднимается — его можно лопнуть ради сердечек
     if (hz.includes('lantern') && !midBusy && chance(0.34)) {
       const y = clamp(pathY(0.5) + (pick() ? -1 : 1) * (66 + r() * 30), 70, GROUND - 80);
@@ -434,7 +442,7 @@ export class Sim {
     // Подарки уровня: кокос, манго-шейк, ракушка (вместо рыбки, если места уже нет)
     if (!midBusy && idx > 0 && chance(0.22)) {
       const side = pathY(0.5) > 330 ? -1 : 1;
-      const kind = hz.includes('coconut') ? 'coconut' : pick() ? 'mango' : 'shell';
+      const kind = hz.includes('coconut') ? 'coconut' : hz.includes('mangoSticky') ? 'mangoSticky' : pick() ? 'mango' : 'shell';
       this.addItem(kind, midX, clamp(pathY(0.5) + side * 100, 70, GROUND - 70));
     }
 
@@ -727,11 +735,12 @@ export class Sim {
       } else if (h.type === 'bat') {
         h.x += h.vx * dt;
         h.y = h.y0 + Math.sin(h.phase + this.t * 3.2) * h.amp;
-      } else if (h.type === 'dust' || h.type === 'bun' || h.type === 'soldier') {
+      } else if (h.type === 'dust' || h.type === 'bun' || h.type === 'soldier' || h.type === 'scooter') {
         // положение зависит только от того, сколько Мии осталось до места встречи — ширина экрана ни при чём
         h.x = h.mx + h.k * (h.mx - wx);
         if (h.type === 'dust') h.y = h.y0 + Math.sin(h.phase + this.t * 2.1) * 14;
         else if (h.type === 'bun') h.y = h.y0 + Math.sin(h.phase + this.t * 4.2) * 12;
+        else if (h.type === 'scooter') h.y = h.y0 + Math.sin(h.phase + this.t * 3.4) * 9;
       } else if (h.type === 'roomba') {
         h.x = h.mx + Math.sin(h.phase + this.t * 0.9) * 36;
       } else if (h.type === 'bubble' || h.type === 'ember' || h.type === 'bird') {
@@ -1013,6 +1022,10 @@ export class Sim {
       case 'coconut':
         this.hearts += 3;
         this.emit('coconut', { x: it.x, y: it.y });
+        break;
+      case 'mangoSticky':
+        this.hearts += 4;
+        this.emit('mangoSticky', { x: it.x, y: it.y });
         break;
       case 'mango':
         this.hearts += 2;

@@ -275,7 +275,7 @@ function attract() {
   sound.setTheme(sim.theme);
 }
 
-/** Экран «Уровни»: три уровня, в первых двух по десять раундов, в третьем восемь, в конце каждого — письмо. */
+/** Экран «Уровни»: три уровня, в первых двух по десять раундов, в третьем десять, в конце каждого — письмо. */
 function renderLevels() {
   const d = save.data;
   const box = $('#levelList');
@@ -680,7 +680,7 @@ const HIT_SOUND = {
   // третий уровень: у каждой опасности свой призвук поверх общего удара
   plane: 'plane', jet: 'blast', drone: 'drone', umbrella: 'umbrella', jetski: 'jetski',
   monkey: 'monkey', jelly: 'jelly', rip: 'rip', crab: 'crab', firecracker: 'cracker',
-  firework: 'firework', swirl: 'swirl', lantern: 'pop',
+  firework: 'firework', swirl: 'swirl', lantern: 'pop', scooter: 'scooter',
 };
 
 function onEvent(ev) {
@@ -811,6 +811,9 @@ function onEvent(ev) {
       break;
     case 'mango':
       sound.play('mango');
+      break;
+    case 'mangoSticky':
+      sound.play('mangoSticky');
       break;
     case 'shell':
       sound.play('shell');
