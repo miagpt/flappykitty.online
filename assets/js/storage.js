@@ -10,6 +10,10 @@ const KEY = 'flappykitty.save.v1';
    Чтобы обнулить ещё раз, увеличь число на единицу. Уменьшать нельзя. */
 export const SAVE_EPOCH = 1;
 
+/* Пляжный гардероб (вторая полка одежды). Формат сохранения только расширяется:
+   у старых записей поля `beach` нет, и оно появляется пустым. */
+import { cleanBeach, EMPTY_BEACH, beachItem as beachItemById } from './game/beach.js';
+
 const DEFAULTS = {
   v: 1,
   epoch: SAVE_EPOCH, // номер общего сброса, после которого сделана запись
@@ -22,6 +26,8 @@ const DEFAULTS = {
   seenNotes: [], // прочитанные записки
   skins: ['super'],
   skin: 'super',
+  beach: { ...EMPTY_BEACH }, // { swim, hat, glasses, trinket } — что надето из пляжного набора
+  beachItems: [], // купленные вещи пляжного набора
   sound: true,
   music: true,
   plays: 0,
@@ -61,6 +67,7 @@ function read() {
     }
   }
   const skins = Array.isArray(data.skins) ? data.skins.filter((x) => typeof x === 'string') : [];
+  const beachItems = Array.isArray(data.beachItems) ? data.beachItems.filter((x) => typeof x === 'string') : [];
   const notes = ids(data.notes);
   const seenNotes = ids(data.seenNotes);
   cache = {
@@ -75,11 +82,17 @@ function read() {
     seenNotes,
     skins: Array.from(new Set(['super', ...skins])),
     skin: typeof data.skin === 'string' ? data.skin : 'super',
+    // Надетым может быть только купленное: запись могли поправить руками.
+    beach: cleanBeach(data.beach),
+    beachItems: Array.from(new Set(beachItems)).filter((id) => !!beachItemById(id)),
     sound: data.sound !== false,
     music: data.music !== false,
     plays: count(data.plays),
   };
   if (!cache.skins.includes(cache.skin)) cache.skin = 'super';
+  for (const slot of Object.keys(cache.beach)) {
+    if (!cache.beachItems.includes(cache.beach[slot])) cache.beach[slot] = null;
+  }
   if (stale) write(); // чистая запись сразу ложится в хранилище: её увидят и другие страницы сайта
   return cache;
 }
@@ -158,6 +171,34 @@ export const save = {
       write();
     }
   },
+  /** Купить вещь пляжного набора и сразу надеть её в свой слот. */
+  buyBeachItem(id, price) {
+    const d = read();
+    if (d.beachItems.includes(id)) return false;
+    if (!this.spendHearts(price)) return false;
+    const it = beachItemById(id);
+    if (!it) return false;
+    d.beachItems.push(id);
+    d.beach[it.slot] = id;
+    write();
+    return true;
+  },
+  /** Надеть купленную вещь (или снять, передав null). Купальник снять нельзя. */
+  wearBeachItem(slot, id) {
+    const d = read();
+    if (!(slot in d.beach)) return false;
+    if (id === null) {
+      if (slot === 'swim') return false;
+      d.beach[slot] = null;
+      write();
+      return true;
+    }
+    const it = beachItemById(id);
+    if (!it || it.slot !== slot || !d.beachItems.includes(id)) return false;
+    d.beach[slot] = id;
+    write();
+    return true;
+  },
   unlockSkin(id) {
     const d = read();
     if (!d.skins.includes(id)) d.skins.push(id);
@@ -165,7 +206,7 @@ export const save = {
   },
   reset() {
     const epoch = Math.max(SAVE_EPOCH, read().epoch || 0);
-    cache = { ...DEFAULTS, epoch, levels: {}, notes: [], seenNotes: [], skins: ['super'] };
+    cache = { ...DEFAULTS, epoch, levels: {}, notes: [], seenNotes: [], skins: ['super'], beach: { ...EMPTY_BEACH }, beachItems: [] };
     write();
   },
 };

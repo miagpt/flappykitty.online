@@ -5,6 +5,10 @@ const ROOTS = {
   living: 0, kitchen: 2, party: 5, night: -3, winter: 7, rain: -5, rainbow: -5, pond: 4, plush: 9, gothic: -1, love: 0, letter: -2,
   email: 3, // музыка второго письма
   attic: -7, vacuum: 1, yarn: 6, bath: 8, street: -4, bakery: 3, toybox: 5, fireplace: -2, storm: -9, dawn: 2,
+  // ---- третий уровень: Пхукет ----
+  airport: 5, typhoon: -4, runway: 7, patong: 2, longtail: 9, karon: 0, oldtown: -2,
+  nightmarket: -1, bigbuddha: 7, promthep: 4,
+  letter3: 1, // музыка третьего письма
 };
 // Характер музыки по мирам. Чего нет в таблице — играет как «шкатулка» по умолчанию (100 ударов, мажор).
 //   bpm — темп; minor — минорный круг аккордов; high — на сколько полутонов поднят перебор;
@@ -32,6 +36,18 @@ const STYLE = {
   storm: { bpm: 112, minor: true, arp: [0, 1, 2, 0, 2, 1, 2, 1], len: 0.26, wave: 'square' }, // тревожно
   dawn: { bpm: 76, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 0.9 }, // рассвет, медленно и светло
   email: { bpm: 70, high: 12, arp: [0, 1, 2, 1, 0, 1, 2, 1], len: 1.1, wave: 'triangle' }, // второе письмо
+  // ---- третий уровень ----
+  airport: { bpm: 100, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 0.42 }, // сборы и надежда
+  typhoon: { bpm: 118, minor: true, arp: [0, 2, 1, 0, 2, 1, 2, 1], len: 0.24, wave: 'square' }, // тревожно
+  runway: { bpm: 108, high: 12, arp: [0, 1, 2, 0, 2, 1, 0, 2], len: 0.3 }, // моторы и полёт
+  patong: { bpm: 114, arp: [0, 2, 1, 2, 0, 1, 2, 0], len: 0.3, wave: 'triangle' }, // шумный пляж
+  longtail: { bpm: 96, high: 12, arp: [0, 2, 1, 0, 2, 1, 2, 1], len: 0.46 }, // лодка и лагуна
+  karon: { bpm: 104, minor: true, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.36, wave: 'triangle' }, // море сильнее
+  oldtown: { bpm: 112, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.26, wave: 'square' }, // фестиваль
+  nightmarket: { bpm: 120, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.26, wave: 'square' }, // гомон и огни
+  bigbuddha: { bpm: 84, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.8, wave: 'triangle' }, // ветер и простор
+  promthep: { bpm: 72, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 1, wave: 'sine' }, // рассвет
+  letter3: { bpm: 68, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 1.2, wave: 'sine' }, // третье письмо
 };
 // аккорды в полутонах от тоники: I – V – vi – IV (а ночью vi – IV – I – V)
 const PROG = {
@@ -344,6 +360,98 @@ export class Sound {
         // второе письмо: те же ноты, что у первого, но выше и светлее
         [76, 80, 83, 88].forEach((n, i) => this.tone(midi(n), 1, { type: 'sine', vol: 0.08, delay: 0.2 + i * 0.15 }));
         this.tone(midi(95), 1.2, { type: 'triangle', vol: 0.05, delay: 0.8 });
+        break;
+      // ---- третий уровень: Пхукет ----
+      case 'planeWarn':
+        // посадочные огни и далёкий гул: два раза, чтобы успеть нырнуть
+        this.tone(72, 0.5, { type: 'sawtooth', vol: 0.05, to: 96 });
+        this.noise(0.4, { vol: 0.06, freq: 380, q: 0.5, type: 'lowpass' });
+        break;
+      case 'plane':
+        // борт над головой: низкий гул, который проходит сверху вниз
+        this.tone(58, 1.1, { type: 'sawtooth', vol: 0.12, to: 112 });
+        this.noise(0.9, { vol: 0.14, freq: 520, q: 0.4, type: 'lowpass' });
+        break;
+      case 'blast':
+        // реактивная струя: шум и низкий удар воздуха
+        this.noise(0.5, { vol: 0.16, freq: 260, q: 0.3, type: 'lowpass' });
+        this.tone(90, 0.4, { type: 'sawtooth', vol: 0.08, to: 140 });
+        break;
+      case 'drone':
+        // дрон: жужжание с дрожью
+        this.tone(320, 0.35, { type: 'square', vol: 0.05, to: 360 });
+        this.tone(480, 0.35, { type: 'triangle', vol: 0.04, to: 430 });
+        break;
+      case 'umbrella':
+        // зонт катится по песку
+        this.noise(0.22, { vol: 0.12, freq: 800, q: 0.7, type: 'lowpass' });
+        this.tone(midi(60), 0.16, { type: 'triangle', vol: 0.06, to: midi(55) });
+        break;
+      case 'jetski':
+        // гидроцикл: рёв мотора и пена
+        this.tone(140, 0.45, { type: 'sawtooth', vol: 0.1, to: 260 });
+        this.noise(0.45, { vol: 0.16, freq: 1600, q: 0.5, to: 900 });
+        break;
+      case 'monkey':
+        // обезьяна: короткий крик
+        this.tone(720, 0.08, { type: 'square', vol: 0.06, to: 1100 });
+        this.tone(980, 0.1, { type: 'square', vol: 0.05, to: 620, delay: 0.08 });
+        break;
+      case 'jelly':
+        // медуза: мягкий «студень»
+        this.tone(midi(48), 0.24, { type: 'sine', vol: 0.09, to: midi(43) });
+        this.noise(0.16, { vol: 0.05, freq: 700, q: 0.8, type: 'lowpass' });
+        break;
+      case 'rip':
+        // отливное течение: длинный шум, который тянет вниз
+        this.noise(0.7, { vol: 0.14, freq: 900, q: 0.4, to: 300 });
+        this.tone(160, 0.6, { type: 'triangle', vol: 0.05, to: 90 });
+        break;
+      case 'crab':
+        // краб: три щелчка клешнями
+        [0, 0.06, 0.12].forEach((d) => this.noise(0.04, { vol: 0.14, freq: 3600, q: 1.4, delay: d }));
+        break;
+      case 'cracker':
+        // петарда: сухой хлопок
+        this.noise(0.06, { vol: 0.3, freq: 4200, q: 0.3 });
+        this.tone(220, 0.06, { type: 'square', vol: 0.08, to: 120 });
+        break;
+      case 'fireworkWarn':
+        // фейерверк: свист вверх
+        this.tone(900, 0.6, { type: 'sine', vol: 0.06, to: 2200 });
+        break;
+      case 'firework':
+        // залп: хлопок и рассыпающиеся искры
+        this.noise(0.1, { vol: 0.28, freq: 3600, q: 0.3 });
+        [88, 84, 91, 79].forEach((n, i) => this.tone(midi(n), 0.3, { type: 'sine', vol: 0.05, delay: 0.06 + i * 0.05 }));
+        break;
+      case 'swirl':
+        // вертушка ветра: круглый свист
+        this.noise(0.5, { vol: 0.12, freq: 1200, q: 1.6, to: 2400 });
+        break;
+      case 'coconut':
+        // кокос: глухой стук и всплеск
+        this.tone(180, 0.14, { type: 'triangle', vol: 0.12, to: 110 });
+        this.noise(0.12, { vol: 0.08, freq: 900, q: 0.5 });
+        break;
+      case 'scooter':
+        // скутер на рынке: гудок и тарахтение мотора
+        this.tone(660, 0.1, { type: 'square', vol: 0.05 });
+        this.tone(520, 0.14, { type: 'square', vol: 0.045, delay: 0.1 });
+        this.noise(0.3, { vol: 0.08, freq: 420, q: 0.6, type: 'lowpass', delay: 0.05 });
+        break;
+      case 'mangoSticky':
+        // манговый блин: мягкий перезвон и довольное «мяу» на два тона
+        [84, 88, 91].forEach((n, i) => this.tone(midi(n), 0.2, { type: 'sine', vol: 0.08, delay: i * 0.06 }));
+        break;
+      case 'mango':
+        // шейк: звон льда в стакане
+        [88, 92, 95].forEach((n, i) => this.tone(midi(n), 0.16, { type: 'sine', vol: 0.09, delay: i * 0.05 }));
+        break;
+      case 'shell':
+        // ракушка: щит, будто взяли в панцирь
+        this.noise(0.2, { vol: 0.18, freq: 3000, q: 0.8 });
+        this.tone(760, 0.24, { type: 'sine', vol: 0.08, to: 1180 });
         break;
       case 'shield':
         this.noise(0.18, { vol: 0.25, freq: 3200, q: 0.7 });

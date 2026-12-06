@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-8'; // подпись под письмами, общий сброс прогресса, меню и окна на низких экранах, шапка сайта
+const VERSION = 'fk-11'; // третий уровень на десять раундов: ночной рынок, Биг Будда и новые фото
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -34,6 +34,9 @@ const CORE = [
   'assets/js/game/render.js',
   'assets/js/game/audio.js',
   'assets/js/game/themes.js',
+  'assets/js/game/themes-phuket.js',
+  'assets/js/game/beach.js',
+  'assets/js/game/beach-layers.js',
   'assets/fonts/nunito-cyrillic-wght-normal.woff2',
   'assets/fonts/nunito-latin-wght-normal.woff2',
   'assets/fonts/pacifico-latin-400-normal.woff2',
@@ -55,6 +58,7 @@ const CORE = [
   'assets/img/gallery/night-thumb.webp',
   'assets/img/gallery/sweater-thumb.webp',
   'assets/img/gallery/raincoat-eyes-thumb.webp',
+  'assets/img/gallery/raincoat-side-thumb.webp',
   'assets/img/gallery/frog-thumb.webp',
   'assets/img/gallery/council-thumb.webp',
   'assets/img/gallery/art-kiss-or-bite-thumb.webp',
@@ -70,6 +74,17 @@ const CORE = [
   'assets/img/gallery/bed-thumb.webp',
   'assets/img/gallery/wink-thumb.webp',
   'assets/img/gallery/selfie-thumb.webp',
+  // третий уровень — десять кадров поездки
+  'assets/img/gallery/airport-thumb.webp',
+  'assets/img/gallery/typhoon-thumb.webp',
+  'assets/img/gallery/runway-thumb.webp',
+  'assets/img/gallery/patong-thumb.webp',
+  'assets/img/gallery/longtail-thumb.webp',
+  'assets/img/gallery/karon-thumb.webp',
+  'assets/img/gallery/oldtown-thumb.webp',
+  'assets/img/gallery/tuk-tuk-thumb.webp',
+  'assets/img/gallery/buddha-thumb.webp',
+  'assets/img/gallery/promthep-thumb.webp',
 ];
 
 self.addEventListener('install', (event) => {
