@@ -358,6 +358,10 @@ await test('альбом: разделы, новые изображения и �
 
 await test('альбом: бонусы за финальные раунды и обновление между вкладками', async (track) => {
   const page = track(await open('gallery.html'));
+  const waitAlbum = async (label, predicate, ...args) => {
+    try { await page.waitForFunction(predicate, {}, ...args); }
+    catch (e) { throw new Error(`${label}: ${e.message}`, { cause: e }); }
+  };
   const read = () => page.evaluate(() => [...document.querySelectorAll('.album-bonus')].map((item) => ({
     photo: !item.querySelector('.photo').hidden,
     locked: !item.querySelector('.album-bonus__locked').hidden,
@@ -378,21 +382,21 @@ await test('альбом: бонусы за финальные раунды и �
   equal(await read(), statuses([]), 'предфинальный раунд не открывает бонус');
   for (const [ids, expected] of [[[10], [1]], [[10, 20], [1, 2]], [[10, 20, 30], [1, 2, 3]]]) {
     await update(ids);
-    await page.waitForFunction((n) => [...document.querySelectorAll('.album-bonus .photo')].filter((p) => !p.hidden).length === n, {}, expected.length);
+    await waitAlbum(`обновление финалов ${ids}`, (n) => [...document.querySelectorAll('.album-bonus .photo')].filter((p) => !p.hidden).length === n, expected.length);
     equal(await read(), statuses(expected), `после финалов ${ids}`);
     await page.reload({ waitUntil: 'networkidle0' });
     equal(await read(), statuses(expected), 'результат после перезагрузки');
   }
   // Старое сохранение с финалом 3, но без предыдущих раундов, не теряет бонус.
   await update([30]);
-  await page.waitForFunction(() => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true');
+  await waitAlbum('старое сохранение', () => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true');
   equal(await read(), statuses([3]), 'засчитанные финалы старого сохранения');
   await page.evaluate(() => document.querySelector('[data-bonus-level="3"] .photo').click());
-  await page.waitForFunction(() => document.getElementById('lightbox').open);
+  await waitAlbum('открытие снимка', () => document.getElementById('lightbox').open);
   equal(await text(page, '#lbCount'), '31 / 31', 'только открытые снимки в счётчике');
   await update([]);
-  await page.waitForFunction(() => !document.getElementById('lightbox').open && document.querySelector('[data-bonus-level="3"] .photo').hidden);
-  await page.waitForFunction(() => document.activeElement === document.querySelector('[data-bonus-level="3"] .album-bonus__locked'));
+  await waitAlbum('закрытие снимка после сброса', () => !document.getElementById('lightbox').open && document.querySelector('[data-bonus-level="3"] .photo').hidden);
+  await waitAlbum('возврат фокуса после сброса', () => document.activeElement === document.querySelector('[data-bonus-level="3"] .album-bonus__locked'));
   equal(await read(), statuses([]), 'после сброса бонусы снова закрыты');
 });
 
