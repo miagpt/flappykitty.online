@@ -174,7 +174,7 @@ button {
   letter-spacing: 0.01em;
   text-decoration: none;
   color: #fff;
-  background: var(--rose);
+  background: #c94164; /* белый текст: контраст не ниже 4.5:1 */
   border: var(--line);
   border-radius: 999px;
   box-shadow: var(--pop);

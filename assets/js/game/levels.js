@@ -400,7 +400,7 @@ export const ROUNDS = [
     story:
       'Вот и Пхукет. Над пляжем Май Кхао самолёты идут так низко, что видно номера на брюхе. ' +
       'Настя уже здесь — Мия видела её смешную шляпу из иллюминатора.',
-    tip: 'Самолёт идёт на посадку по диагонали — его тень видна заранее. Струя от взлетающего борта тянет вниз: маши чаще.',
+    tip: 'Перед самолётом появляются огни. Самолёт идёт на посадку по диагонали и тянет Мию вниз — маши чаще.',
     gates: 113,
     speed: 198,
     gap: 214,
@@ -436,7 +436,7 @@ export const ROUNDS = [
     story:
       'Длиннохвостая лодка везёт Настю к островам. Мия летит над кормой, качается вместе с лодкой, ' +
       'а на скалах сидят обезьяны и смотрят на неё без всякого уважения.',
-    tip: 'Лодку качает — вода и скалы ходят вверх-вниз. Обезьяна прыгает навстречу, медуза всплывает снизу.',
+    tip: 'Просветы движутся вверх-вниз. Обезьяна прыгает навстречу, медуза всплывает снизу.',
     gates: 149,
     speed: 206,
     gap: 205,
@@ -590,6 +590,8 @@ const ENDLESS_HAZARD = {
   rain: 'rain', pond: 'frog', plush: 'yarn', gothic: 'bat', love: 'balloon',
   attic: 'dust', vacuum: 'roomba', yarn: 'yarn', bath: 'drop', street: 'bird',
   bakery: 'bun', toybox: 'soldier', fireplace: 'ember', storm: 'lightning', dawn: 'cucumber',
+  airport: 'wind', typhoon: 'lightning', runway: 'plane', patong: 'drone', longtail: 'monkey',
+  karon: 'crab', oldtown: 'firecracker', nightmarket: 'scooter', bigbuddha: 'swirl', promthep: 'firework',
 };
 
 /** Параметры бесконечного режима: сложность растёт с каждыми воротами. */

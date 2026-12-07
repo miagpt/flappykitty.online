@@ -45,7 +45,16 @@ let lineNo = 0; // какую реплику Мия скажет следующ�
 let bubbleTimer = null;
 let envelopeTimer = null;
 let wakeLock = null;
-const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let keyboardInput = false; // способ последнего взаимодействия, а не наличие hover на устройстве
+const motionPreference = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+let calm = !!motionPreference?.matches;
+const updateMotion = (event) => {
+  calm = event.matches;
+  renderer.reduceMotion = calm;
+  if (calm) renderer.flash = 0;
+};
+if (motionPreference?.addEventListener) motionPreference.addEventListener('change', updateMotion);
+else if (motionPreference?.addListener) motionPreference.addListener(updateMotion);
 const images = {};
 const hud = {};
 
@@ -68,6 +77,10 @@ async function applySkin(id) {
 }
 
 async function boot() {
+  save.onMemoryOnly(() => {
+    $('#saveWarning').hidden = false;
+    if (screen === 'menu') placeMenuMia();
+  });
   // play.html?reset=1 — начать с чистого листа (удобно перед тем, как дарить)
   if (params.has('reset')) {
     if (window.confirm('Сбросить весь прогресс: раунды, сердечки, облики и записки?')) save.reset();
@@ -115,10 +128,12 @@ function fillNames() {
 /* ---------- экраны ---------- */
 
 function go(name) {
+  const previous = screen;
   screen = name;
   stage.dataset.screen = name;
   $$('.screen').forEach((s) => (s.hidden = s.dataset.name !== name));
   $('#hud').hidden = !(name === 'play' || name === 'pause');
+  $('#hud').inert = name === 'pause';
   if (name !== 'play') $('#hint').hidden = true;
   if (name !== 'menu') hideBubble();
   if (name !== 'note') closeLetter();
@@ -145,9 +160,22 @@ function go(name) {
   }
   const scr = $(`.screen[data-name="${name}"]`);
   if (scr) scr.scrollTop = 0; // окно выше экрана (телефон боком) каждый раз открывается с начала, а не там, где его бросили
-  // с клавиатуры удобно сразу попадать на главную кнопку экрана
-  const focusable = scr && ($('.btn:not(.btn--ghost):not([hidden]):not([disabled])', scr) || $('.btn:not([hidden]):not([disabled])', scr));
-  if (focusable && matchMedia('(hover: hover)').matches) focusable.focus({ preventScroll: true });
+  // Клавиатура бывает и на сенсорных устройствах. Не переносим фокус после касания,
+  // но при клавиатурном переходе не оставляем его в скрытом экране.
+  if (keyboardInput) {
+    let target = null;
+    if (name === 'play') target = stage;
+    else if (name === 'menu' && previous === 'levels') target = $('#btnLevels');
+    else if (name === 'menu' && previous === 'wardrobe') target = $('#btnWardrobe');
+    else if (name === 'note') target = $('#envelope').hidden ? $('#letter') : $('#envelope');
+    else if (scr) target = $('.btn:not(.btn--ghost):not([hidden]):not([disabled])', scr) || $('button:not([hidden]):not([disabled]), a[href]', scr);
+    if (target) target.focus({ preventScroll: true });
+  } else {
+    // После нажатия мышью фокус может остаться на скрытой кнопке прежнего экрана.
+    // Иначе пробел способен повторно активировать её вместо первого взмаха.
+    const active = document.activeElement;
+    if (active && active.closest && active.closest('[hidden], [inert]')) active.blur();
+  }
 }
 
 /** Бесконечный режим открывается после первого пройденного раунда (или сразу в режиме проверки). */
@@ -459,7 +487,7 @@ function renderBeach() {
           name.textContent = `${item.name} · не хватает ${item.price - d.hearts}`;
         }
         b.addEventListener('click', () => {
-          if (!save.buyBeachItem(item.id, item.price)) return sound.play('nope');
+          if (!save.buyBeachItem(item.id)) return sound.play('nope');
           renderer.setBeach(save.data.beach);
           sound.play('buy');
           renderSkins();
@@ -517,9 +545,7 @@ function renderSkins() {
         hint.textContent = `Не хватает ${s.price - d.hearts}`;
       }
       b.addEventListener('click', async () => {
-        if (!save.spendHearts(s.price)) return sound.play('nope');
-        save.unlockSkin(s.id);
-        save.set({ skin: s.id });
+        if (!save.buySkin(s.id)) return sound.play('nope');
         await applySkin(s.id);
         sound.play('buy');
         renderSkins();
@@ -874,14 +900,21 @@ function showWin() {
       sound.play('star');
     }, 250 + i * 320);
   });
-  const ratio = sim.heartsTotal ? Math.round((sim.pathHearts / sim.heartsTotal) * 100) : 100;
+  // Цель и звезда используют один и тот же точный порог; ниже него не округляем вверх.
+  const fraction = sim.heartsTotal ? sim.pathHearts / sim.heartsTotal : 1;
+  const ratio = fraction < 0.7 ? Math.floor(fraction * 100) : Math.round(fraction * 100);
   const goals = [
     [true, 'Долетела до финиша'],
-    [ratio >= 70, `Собрала ${ratio}% сердечек (нужно 70%)`],
+    [fraction >= 0.7, `Собрала ${ratio}% сердечек (нужно 70%)`],
     [sim.lostLives === 0, sim.lostLives === 0 ? 'Не потеряла ни одной жизни' : `Потеряно жизней: ${sim.lostLives}`],
   ];
   $('#winGoals').innerHTML = goals.map(([ok, text]) => `<li class="${ok ? 'done' : ''}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>${text}</li>`).join('');
   $('#winHearts').textContent = `+${earned}`;
+  const albumBonus = $('#winAlbumBonus');
+  albumBonus.hidden = !l.finale;
+  albumBonus.textContent = save.memoryOnly
+    ? 'Бонус-фото не сохранено: хранилище недоступно.'
+    : 'Бонус-фото открыто в альбоме.';
   $('#winStars').setAttribute('aria-label', `Звёзд: ${stars} из 3`);
 
   // Первое прохождение ведёт к записке (а после последнего раунда уровня — ещё и к письму).
@@ -952,7 +985,6 @@ function showNote(stage = 'note') {
     });
     $('#btnNoteNext').textContent = nextLabel(roundId);
     afterNote = nextAfterWin;
-    go('note');
     envelope.classList.remove('is-open');
     envelope.hidden = false;
     envelope.disabled = false;
@@ -960,7 +992,7 @@ function showNote(stage = 'note') {
     sheet.hidden = true;
     actions.hidden = true;
     renderer.fest = true;
-    if (matchMedia('(hover: hover)').matches) envelope.focus({ preventScroll: true });
+    go('note');
     return;
   }
 
@@ -1042,8 +1074,7 @@ function openEnvelope() {
       if (screen !== 'note') return;
       sound.play('paper');
       revealLetter();
-      const b = $('#btnNoteNext');
-      if (matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true });
+      if (keyboardInput) $('#letter').focus({ preventScroll: true });
     },
     calm ? 0 : 1250
   );
@@ -1123,6 +1154,8 @@ function flap() {
 }
 
 function bind() {
+  window.addEventListener('keydown', () => { keyboardInput = true; }, true);
+  window.addEventListener('pointerdown', () => { keyboardInput = false; }, true);
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
@@ -1155,6 +1188,8 @@ function bind() {
     if (e.repeat) return;
     const flapKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
     if (screen === 'play') {
+      // Пробел на кнопке должен активировать кнопку, а не управлять полётом.
+      if (e.code === 'Space' && e.target instanceof Element && e.target.closest('button, a, input, select, textarea, [contenteditable]:not([contenteditable="false"])')) return;
       if (flapKey) {
         e.preventDefault();
         flap();
@@ -1174,7 +1209,7 @@ function bind() {
     if (document.hidden) {
       if (screen === 'play') pause();
       bankHearts();
-      sound.stopMusic();
+      sound.stopMusic(true); // перед suspend нельзя оставлять незавершённое затухание
       sound.sleep();
       keepAwake(false);
     } else {

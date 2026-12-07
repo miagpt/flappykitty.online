@@ -16,7 +16,9 @@ import { LEVELS, ROUNDS, roundsOf } from '../assets/js/game/levels.js';
 import { CONFIG } from '../assets/js/config.js';
 
 const argv = process.argv.slice(2);
-const one = argv.find((a) => !a.startsWith('--')); // имя сценария для этого процесса
+const single = argv[0] === '--single'; // внутренний режим: ровно один сценарий в дочернем процессе
+const one = single ? argv[1] : null;
+const filter = single ? null : argv[0];
 const results = [];
 const perLevel = (id) => roundsOf(id).length;
 const TOTAL = ROUNDS.length;
@@ -35,10 +37,8 @@ function equal(a, b, msg) {
 }
 
 async function test(name, fn) {
-  if (one && name !== one) {
-    // имя ищется по началу строки: удобно гонять один сценарий руками
-    if (!name.startsWith(one)) return;
-  }
+  // Родитель только собирает имена; запускать страницы можно лишь в дочернем процессе.
+  if (!single || name !== one) return;
   try {
     await fn();
     results.push({ name, ok: true });
@@ -82,7 +82,7 @@ NAMES.push('меню: кнопка ведёт в первый раунд, пол
   await waitScreen(fk, 'play');
 });
 
-NAMES.push('экраны уровней: три уровня, письма после последних раундов, 28 карточек'); await test('экраны уровней: три уровня, письма после последних раундов, 28 карточек', async () => {
+NAMES.push('экраны уровней: три уровня, письма после последних раундов, карточки раундов'); await test('экраны уровней: три уровня, письма после последних раундов, карточки раундов', async () => {
   const fk = await game();
   fk.go('levels');
   await wait(40);
@@ -230,6 +230,20 @@ NAMES.push('победа и потеря жизни: две звезды, зап
   equal(text('#introEyebrow'), eyebrow(2), 'второй раунд первого уровня');
 });
 
+NAMES.push('звёзды и цель: точный порог 70 процентов'); await test('звёзды и цель: точный порог 70 процентов', async () => {
+  const fk = await game();
+  fk.freeze();
+  for (const [collected, total, shownPercent, done, stars] of [[23, 33, 69, false, 2], [7, 10, 70, true, 3], [71, 100, 71, true, 3], [76, 1000, 7, false, 2], [708, 1000, 71, true, 3], [0, 0, 100, true, 3]]) {
+    fk.startRound(1);
+    const sim = fk.sim;
+    sim.status = 'won'; sim.pathHearts = collected; sim.heartsTotal = total; sim.lostLives = 0;
+    fk.showWin();
+    equal(q('#winGoals li:nth-child(2)').classList.contains('done'), done, 'галочка у цели');
+    equal(text('#winGoals li:nth-child(2)'), `Собрала ${shownPercent}% сердечек (нужно 70%)`, 'процент');
+    equal(q('#winStars').getAttribute('aria-label'), `Звёзд: ${stars} из 3`, 'число звёзд');
+  }
+});
+
 NAMES.push('проигрыш: сердечки остаются в кошельке, раунд не засчитан'); await test('проигрыш: сердечки остаются в кошельке, раунд не засчитан', async () => {
   const fk = await game({ hearts: 5, totalHearts: 5 });
   fk.startRound(1);
@@ -317,7 +331,7 @@ NAMES.push('страница записок: у нового гостя запе
   equal(qa('#notes .notebook').length, LEVELS.length, 'три уровня на странице');
 });
 
-NAMES.push('страница записок: после второго уровня открыто 22 из 31'); await test('страница записок: после второго уровня открыто 22 из 31', async () => {
+NAMES.push('страница записок: после второго уровня открыты записки и письма'); await test('страница записок: после второго уровня открыты записки и письма', async () => {
   const notes = upTo(20);
   await openPage('love.html', {
     save: { rounds: 20, levels: levelsDone(1, 20), notes, seenNotes: notes, plays: 9 },
@@ -347,7 +361,10 @@ NAMES.push('альбом: все фото на месте, у каждого е�
   await openPage('gallery.html');
   await wait(200);
   const photos = qa('.photo');
-  assert(photos.length >= 10, 'в альбоме слишком мало фотографий');
+  equal(qa('#album .album-section h2').map((h) => h.textContent.trim()), ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде'], 'три раздела');
+  equal(qa('#album .album-section').map((section) => section.querySelectorAll('.photo').length), [11, 11, 11], 'карточки по разделам');
+  equal(qa('.album-bonus').length, 3, 'по бонусу на уровень');
+  assert(qa('.album-bonus .photo').every((p) => p.hidden), 'бонусы закрыты без пройденных уровней');
   const head = text('.page-head .lead');
   assert(head.startsWith(String(photos.length)), `в заголовке должно быть ${photos.length} снимков, а там: ${head}`);
   for (const p of photos) {
@@ -521,22 +538,32 @@ NAMES.push('сохранение из будущей версии не стир�
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);
-if (one) {
-  console.log(`\n${failed.length ? '✗' : '✓'} ${results.map((r) => r.name).join(', ') || 'ничего не найдено по «' + one + '»'}`);
+if (single) {
+  if (results.length !== 1) {
+    console.error(`✗ Сценарий не найден: ${one}`);
+    process.exit(1);
+  }
   process.exit(failed.length ? 1 : 0);
 }
 
 const SELF = fileURLToPath(import.meta.url);
-console.log(`Сценариев: ${NAMES.length} (каждый — в своём процессе)\n`);
-const bad = [];
-for (const name of NAMES) {
-  const r = spawnSync(process.execPath, [SELF, name], { encoding: 'utf8' });
-  const lines = (r.stdout || '').trim().split('\n').filter((l) => l.startsWith('✓') || l.startsWith('✗') || l.startsWith('    '));
-  const out = lines.filter((l, i) => l.trim() && l !== lines[i - 1]); // итоговая строка сценария повторяет его же
-  console.log(out.join('\n') || `✗ ${name}\n    процесс завершился с кодом ${r.status}`);
-  if (r.status !== 0) bad.push(name);
+const selected = filter ? NAMES.filter((name) => name.startsWith(filter)) : NAMES;
+if (!selected.length) {
+  console.error(`✗ Не найдено сценариев по «${filter}»`);
+  process.exit(1);
 }
-console.log(`\n${bad.length ? '✗' : '✓'} Сценарии интерфейса: ${NAMES.length - bad.length} из ${NAMES.length}.`);
+console.log(`Сценариев: ${selected.length} (каждый — в своём процессе)\n`);
+const bad = [];
+for (const name of selected) {
+  const r = spawnSync(process.execPath, [SELF, '--single', name], { encoding: 'utf8' });
+  if (r.stdout) process.stdout.write(r.stdout);
+  if (r.stderr) process.stderr.write(r.stderr);
+  if (r.status !== 0) {
+    bad.push(name);
+    if (!r.stderr) console.error(`✗ ${name}\n    процесс завершился с кодом ${r.status}${r.error ? ': ' + r.error.message : ''}`);
+  }
+}
+console.log(`\n${bad.length ? '✗' : '✓'} Сценарии интерфейса: ${selected.length - bad.length} из ${selected.length}.`);
 if (bad.length) {
   for (const name of bad) console.error('  ✗ ' + name);
   process.exit(1);

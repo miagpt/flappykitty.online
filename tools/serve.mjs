@@ -12,7 +12,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+
+// Проверяем границу папки, а не строковый префикс (соседняя foo-backup — не внутри foo).
+function allowed(file) {
+  const relative = path.relative(ROOT, file);
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)
+    && !relative.split(path.sep).some((part) => part.startsWith('.') || part === 'node_modules');
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -36,7 +43,9 @@ export function createServer({ base = '/' } = {}) {
 
   const send = (res, status, file) => {
     res.writeHead(status, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    fs.createReadStream(file).pipe(res);
+    const stream = fs.createReadStream(file);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
   };
   const notFound = (res) => send(res, 404, path.join(ROOT, '404.html'));
 
@@ -53,17 +62,22 @@ export function createServer({ base = '/' } = {}) {
       return;
     }
     if (!pathname.startsWith(base)) return notFound(res);
-    const file = path.join(ROOT, pathname.slice(base.length));
-    // не выпускаем за пределы папки проекта и не отдаём служебное
-    if (!file.startsWith(ROOT) || file.split(path.sep).some((part) => part === '.git' || part === 'node_modules')) return notFound(res);
-    fs.stat(file, (e, stat) => {
-      if (e) return notFound(res);
-      if (stat.isDirectory()) {
-        const index = path.join(file, 'index.html');
-        return fs.existsSync(index) ? send(res, 200, index) : notFound(res);
-      }
-      send(res, 200, file);
-    });
+    if (pathname.includes('\0')) return notFound(res);
+    const file = path.resolve(ROOT, pathname.slice(base.length));
+    // Проверяем и путь из запроса, и настоящий путь после раскрытия символических ссылок.
+    const serve = (target, allowDirectory = true) => {
+      if (!allowed(target)) return notFound(res);
+      fs.realpath(target, (error, real) => {
+        if (error || !allowed(real)) return notFound(res);
+        fs.stat(real, (err, stat) => {
+          if (err) return notFound(res);
+          if (stat.isDirectory()) return allowDirectory ? serve(path.join(real, 'index.html'), false) : notFound(res);
+          if (!stat.isFile()) return notFound(res);
+          send(res, 200, real);
+        });
+      });
+    };
+    serve(file);
   });
 }
 
