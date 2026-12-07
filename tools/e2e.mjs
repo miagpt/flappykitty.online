@@ -360,7 +360,15 @@ await test('альбом: бонусы за финальные раунды и �
   const page = track(await open('gallery.html'));
   const waitAlbum = async (label, predicate, ...args) => {
     try { await page.waitForFunction(predicate, {}, ...args); }
-    catch (e) { throw new Error(`${label}: ${e.message}`, { cause: e }); }
+    catch (e) {
+      const state = await page.evaluate(() => ({
+        focused: document.hasFocus(),
+        active: document.activeElement?.className || document.activeElement?.tagName,
+        dialogOpen: document.getElementById('lightbox').open,
+        lockedHidden: document.querySelector('[data-bonus-level="3"] .album-bonus__locked').hidden,
+      })).catch(() => null);
+      throw new Error(`${label}: ${e.message}; состояние: ${JSON.stringify(state)}`, { cause: e });
+    }
   };
   const read = () => page.evaluate(() => [...document.querySelectorAll('.album-bonus')].map((item) => ({
     photo: !item.querySelector('.photo').hidden,
@@ -391,7 +399,11 @@ await test('альбом: бонусы за финальные раунды и �
   await update([30]);
   await waitAlbum('старое сохранение', () => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true');
   equal(await read(), statuses([3]), 'засчитанные финалы старого сохранения');
-  await page.evaluate(() => document.querySelector('[data-bonus-level="3"] .photo').click());
+  // Открывать диалог должен пользователь активной вкладки: синтетический click()
+  // в фоновой вкладке не устанавливает исходный фокус и ведёт себя по-разному в Chrome.
+  // Сохранение по-прежнему меняет другая, фоновая вкладка.
+  await page.bringToFront();
+  await page.click('[data-bonus-level="3"] .photo');
   await waitAlbum('открытие снимка', () => document.getElementById('lightbox').open);
   equal(await text(page, '#lbCount'), '31 / 31', 'только открытые снимки в счётчике');
   await update([]);
