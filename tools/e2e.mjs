@@ -11,6 +11,7 @@
    Сайт поднимается в подпапке /flappykitty.online/ — как на GitHub Pages до подключения
    домена. Заодно проверяется, что все пути в проекте относительные. */
 
+import { readFileSync } from 'node:fs';
 import { createServer } from './serve.mjs';
 import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf } from '../assets/js/game/levels.js';
 import { CONFIG } from '../assets/js/config.js';
@@ -275,9 +276,9 @@ await test('шапка: активный раздел отмечен, кошел
 
 await test('альбом: фото открывается, листается стрелками и закрывается по Esc', async (track) => {
   const page = track(await open('gallery.html', { w: 1280, h: 800 }));
-  const total = await page.evaluate(() => document.querySelectorAll('.photo').length);
-  assert(total >= 10, 'в альбоме слишком мало фотографий');
-  assert((await text(page, '.page-head .lead')).startsWith(String(total)), `в заголовке должно быть ${total} снимков`);
+  const total = await page.evaluate(() => document.querySelectorAll('.photo:not([hidden])').length);
+  equal(total, 30, 'сначала открыты только обычные фотографии');
+  assert((await text(page, '.page-head .lead')).startsWith('33'), 'в заголовке должно быть 33 снимка');
   await page.click('.photo:nth-of-type(1)');
   await page.waitForFunction(() => document.getElementById('lightbox').open);
   equal(await text(page, '#lbCount'), `1 / ${total}`, 'счётчик');
@@ -291,6 +292,112 @@ await test('альбом: фото открывается, листается с
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('lightbox').open);
   assert(await page.evaluate(() => document.activeElement.classList.contains('photo')), 'фокус должен вернуться на миниатюру');
+});
+
+await test('альбом: разделы, новые изображения и сквозное листание', async (track) => {
+  const page = track(await open('gallery.html', { w: 390, h: 844, save: { levels: { 10: { done: true }, 20: { done: true }, 30: { done: true } } } }));
+  const structure = await page.evaluate(async () => {
+    const sections = [...document.querySelectorAll('#album .album-section')];
+    const expected = [
+      ['Билет не нужен', 'airport'], ['Небо сердилось', 'typhoon'], ['Май Кхао, тридцать метров', 'runway'],
+      ['Смешная шляпа. Хорошая.', 'patong'], ['Меня не выгоняют', 'longtail'], ['Краб был маленький, но гордый', 'karon'],
+      ['Ты искала меня', 'oldtown'], ['Тук-тук', 'tuk-tuk'], ['Высоко', 'buddha'], ['Закат на мысе', 'promthep'],
+    ];
+    const photos = [...sections[2].querySelectorAll('.photo')].filter((b) => b.dataset.full.includes('/trip-'));
+    const { CONFIG } = await import('./assets/js/config.js');
+    const images = await Promise.all(photos.map(async (button) => {
+      const [full, thumb] = await Promise.all([fetch(button.dataset.full), fetch(button.querySelector('img').src)]);
+      if (!full.ok || !thumb.ok) return false;
+      const [a, b] = await Promise.all([createImageBitmap(await full.blob()), createImageBitmap(await thumb.blob())]);
+      const valid = a.width === 933 && a.height === 1400 && b.width === 427 && b.height === 640;
+      a.close(); b.close(); return valid;
+    }));
+    return {
+      headings: sections.map((el) => el.querySelector('h2').textContent),
+      counts: sections.map((el) => el.querySelectorAll('.photo').length),
+      matches: photos.every((b, i) => b.dataset.cap === expected[i][0] &&
+        b.dataset.full === `assets/img/gallery/trip-${expected[i][1]}.webp` &&
+        b.querySelector('img').getAttribute('src') === `assets/img/gallery/trip-${expected[i][1]}-thumb.webp`),
+      images,
+      notesMatch: photos.every((b, i) => {
+        const ph = CONFIG.photos[21 + i];
+        return ph.file === `trip-${expected[i][1]}` && ph.caption === b.dataset.cap && ph.alt === b.querySelector('img').alt;
+      }),
+      bonuses: sections.map((section) => {
+        const item = section.querySelector('.album-bonus');
+        return [item.dataset.bonusLevel, item.dataset.bonusRound || null, item.querySelector('.photo').dataset.full, item.querySelector('.photo').hidden];
+      }),
+      bonusLabels: sections.map((section) => section.querySelector('.album-bonus__label').textContent.trim()),
+      cakesAdjacent: sections[0].querySelector('[data-full="assets/img/gallery/cake.webp"]').closest('li').nextElementSibling?.querySelector('[data-full="assets/img/gallery/cake-2.webp"]') != null,
+    };
+  });
+  equal(structure.headings, ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде'], 'заголовки');
+  equal(structure.counts, [11, 11, 11], 'число карточек');
+  equal(structure.bonuses, [['1', '3', 'assets/img/gallery/cake-2.webp', false], ['2', '14', 'assets/img/gallery/raincoat-side.webp', false], ['3', null, 'assets/img/gallery/bonus-angel.webp', false]], 'бонусы уровней');
+  equal(structure.bonusLabels, ['Бонус за уровень 1 · кадр раунда 3', 'Бонус за уровень 2 · воспоминание к раунду 4', 'Бонус за уровень 3'], 'номера раундов внутри уровней');
+  assert(structure.matches && structure.notesMatch && structure.cakesAdjacent && structure.images.every(Boolean), 'привязки и оба размера вложений');
+  for (const boundary of [11, 22]) {
+    await page.evaluate((i) => document.querySelectorAll('#album .photo')[i - 1].click(), boundary);
+    await page.waitForFunction(() => document.querySelector('#lightbox').open);
+    equal(await text(page, '#lbCount'), `${boundary} / 33`, 'открытие последнего в разделе');
+    await page.keyboard.press('ArrowRight');
+    equal(await text(page, '#lbCount'), `${boundary + 1} / 33`, 'стрелка переходит в следующий раздел');
+    await page.keyboard.press('ArrowLeft');
+    equal(await text(page, '#lbCount'), `${boundary} / 33`, 'стрелка возвращается в предыдущий раздел');
+    await page.evaluate(() => {
+      const d = document.querySelector('#lightbox');
+      d.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 }));
+      d.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 80 }));
+    });
+    equal(await text(page, '#lbCount'), `${boundary + 1} / 33`, 'свайп переходит в следующий раздел');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((i) => !document.querySelector('#lightbox').open && document.activeElement === document.querySelectorAll('#album .photo')[i - 1], {}, boundary);
+    assert(await page.evaluate((i) => document.activeElement === document.querySelectorAll('#album .photo')[i - 1], boundary), 'фокус возвращается на исходную карточку');
+  }
+});
+
+await test('альбом: бонусы за финальные раунды и обновление между вкладками', async (track) => {
+  const page = track(await open('gallery.html'));
+  const waitAlbum = async (label, predicate, ...args) => {
+    try { await page.waitForFunction(predicate, {}, ...args); }
+    catch (e) { throw new Error(`${label}: ${e.message}`, { cause: e }); }
+  };
+  const read = () => page.evaluate(() => [...document.querySelectorAll('.album-bonus')].map((item) => ({
+    photo: !item.querySelector('.photo').hidden,
+    locked: !item.querySelector('.album-bonus__locked').hidden,
+    label: !item.querySelector('.album-bonus__label').hidden,
+  })));
+  const statuses = (opened) => [1, 2, 3].map((id) => ({ photo: opened.includes(id), locked: !opened.includes(id), label: opened.includes(id) }));
+  equal(await read(), statuses([]), 'до первого финала');
+  // Отдельная вкладка записывает тот же формат, что игра; вкладка альбома не перезагружается.
+  const gameTab = track(await browser.newPage());
+  gameTab.problems = [];
+  gameTab.on('pageerror', (e) => gameTab.problems.push('ошибка скрипта: ' + e.message));
+  await gameTab.goto(ORIGIN + BASE + 'index.html', { waitUntil: 'networkidle0' });
+  const update = async (ids) => gameTab.evaluate((key, epoch, ids) => {
+    const levels = Object.fromEntries(ids.map((id) => [id, { done: true, stars: 1, hearts: 0 }]));
+    localStorage.setItem(key, JSON.stringify({ epoch, levels }));
+  }, SAVE_KEY, SAVE_EPOCH, ids);
+  await update([9]);
+  equal(await read(), statuses([]), 'предфинальный раунд не открывает бонус');
+  for (const [ids, expected] of [[[10], [1]], [[10, 20], [1, 2]], [[10, 20, 30], [1, 2, 3]]]) {
+    await update(ids);
+    await waitAlbum(`обновление финалов ${ids}`, (n) => [...document.querySelectorAll('.album-bonus .photo')].filter((p) => !p.hidden).length === n, expected.length);
+    equal(await read(), statuses(expected), `после финалов ${ids}`);
+    await page.reload({ waitUntil: 'networkidle0' });
+    equal(await read(), statuses(expected), 'результат после перезагрузки');
+  }
+  // Старое сохранение с финалом 3, но без предыдущих раундов, не теряет бонус.
+  await update([30]);
+  await waitAlbum('старое сохранение', () => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true');
+  equal(await read(), statuses([3]), 'засчитанные финалы старого сохранения');
+  await page.evaluate(() => document.querySelector('[data-bonus-level="3"] .photo').click());
+  await waitAlbum('открытие снимка', () => document.getElementById('lightbox').open);
+  equal(await text(page, '#lbCount'), '31 / 31', 'только открытые снимки в счётчике');
+  await update([]);
+  await waitAlbum('закрытие снимка после сброса', () => !document.getElementById('lightbox').open && document.querySelector('[data-bonus-level="3"] .photo').hidden);
+  await waitAlbum('возврат фокуса после сброса', () => document.activeElement === document.querySelector('[data-bonus-level="3"] .album-bonus__locked'));
+  equal(await read(), statuses([]), 'после сброса бонусы снова закрыты');
 });
 
 await test('записки: закрыты до прохождения, открываются по одной', async (track) => {
@@ -397,6 +504,166 @@ await test('управление: касание, пробел, пауза по 
   await page.tap('#btnRestart');
   await waitScreen(page, 'play');
   equal(await page.evaluate(() => window.__fk.sim.status), 'ready', '«Заново» начинает раунд сначала');
+});
+
+await test('клавиатура: фокус экранов, пробел на кнопке и возврат к полёту', async (track) => {
+  const page = track(await game({ touch: true })); // у сенсорного устройства может быть клавиатура без hover
+  await page.focus('#btnLevels');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'levels');
+  equal(await page.evaluate(() => document.activeElement.getAttribute('data-go')), 'menu', 'фокус на кнопке возврата уровней');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'menu');
+  equal(await page.evaluate(() => document.activeElement.id), 'btnLevels', 'возврат фокуса на уровни');
+  await page.focus('#btnPlay');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'intro');
+  equal(await page.evaluate(() => document.activeElement.id), 'btnGo', 'фокус на начале раунда');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'play');
+  equal(await page.evaluate(() => document.activeElement.id), 'stage', 'фокус на игровом поле');
+  await page.focus('#btnPause');
+  await page.keyboard.press('Space');
+  await waitScreen(page, 'pause');
+  equal(await page.evaluate(() => [document.activeElement.id, window.__fk.sim.status, document.querySelector('#hud').inert]), ['btnResume', 'ready', true], 'пробел открывает паузу и не запускает полёт');
+  await page.keyboard.press('Tab');
+  assert(await page.evaluate(() => !document.querySelector('#hud').contains(document.activeElement)), 'HUD на паузе не получает фокус');
+  await page.focus('#btnResume');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'play');
+  equal(await page.evaluate(() => [document.activeElement.id, document.querySelector('#hud').inert]), ['stage', false], 'после паузы фокус возвращён игре');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__fk.sim.status === 'playing');
+  await page.keyboard.press('Escape');
+  await waitScreen(page, 'pause');
+  equal(await page.evaluate(() => document.activeElement.id), 'btnResume', 'Esc переносит фокус на продолжение');
+});
+
+await test('клавиатура: пробел после нажатия мышью начинает полёт один раз', async (track) => {
+  const page = track(await game());
+  await page.click('#btnPlay'); await page.click('#btnGo'); await waitScreen(page, 'play');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__fk.sim.status === 'playing');
+  equal((await stored(page)).plays, 1, 'скрытая кнопка старта не активирована повторно');
+});
+
+await test('клавиатура: фокус на записке и конверте', async (track) => {
+  const page = track(await game({ touch: true, expect: 'intro' }, '?dev=1&round=10'));
+  await page.focus('#btnGo');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'play');
+  await page.evaluate(() => { window.__fk.freeze(); window.__fk.showWin(); });
+  equal(await page.evaluate(() => document.activeElement.id), 'btnNote', 'фокус на открытии записки');
+  await page.keyboard.press('Enter');
+  await waitScreen(page, 'note');
+  equal(await page.evaluate(() => document.activeElement.id), 'letter', 'фокус на начале записки');
+  await page.focus('#btnNoteNext');
+  await page.keyboard.press('Enter');
+  equal(await page.evaluate(() => document.activeElement.id), 'envelope', 'фокус на конверте');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('#letter').hidden, { timeout: 4000 });
+  equal(await page.evaluate(() => document.activeElement.id), 'letter', 'фокус на начале письма');
+});
+
+await test('подсказка управления помещается на разных экранах', async (track) => {
+  for (const [w, h] of [[320, 480], [360, 740], [568, 320], [1280, 800]]) {
+    const page = track(await game({ w, h }));
+    await page.click('#btnPlay'); await page.click('#btnGo'); await waitScreen(page, 'play');
+    equal(await text(page, '#hint'), 'Коснись экрана или нажми пробел, ↑ или W, чтобы взлететь', 'текст подсказки');
+    const ok = await page.evaluate(() => {
+      const r = document.querySelector('#hint span').getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect();
+      const fk = window.__fk, canvas = document.querySelector('#game').getBoundingClientRect();
+      const mia = fk.renderer.toCss(fk.sim.miaX, fk.sim.mia.y);
+      // Запас вокруг персонажа, включая подъём подсказки при анимации.
+      return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top && r.bottom <= s.bottom &&
+        r.top - 7 > canvas.top + mia.y + 55 * fk.renderer.scale;
+    });
+    assert(ok, `подсказка выходит за границы или закрывает Мию ${w}×${h}`);
+    await page.close();
+  }
+});
+
+await test('доступность: контраст кнопок и переключателей в состояниях', async (track) => {
+  const page = track(await game());
+  const contrast = async (selector) => page.$eval(selector, (el) => {
+    const cs = getComputedStyle(el);
+    const rgb = (v) => v.match(/\d+/g).slice(0, 3).map(Number).map((n) => {
+      const c = n / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    const lum = (v) => { const [r, g, b] = rgb(v); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const a = lum(cs.color), b = lum(cs.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  await page.click('#btnPlay'); await waitScreen(page, 'intro');
+  for (const state of ['normal', 'hover', 'focus', 'active']) {
+    if (state === 'hover') await page.hover('#btnGo');
+    if (state === 'focus') { await page.mouse.move(0, 0); await page.focus('#btnGo'); }
+    if (state === 'active') { await page.hover('#btnGo'); await page.mouse.down(); }
+    await sleep(250);
+    assert(await contrast('#btnGo') >= 4.5, `контраст кнопки ${state}`);
+    if (state === 'active') await page.mouse.up();
+  }
+  await waitScreen(page, 'play');
+  await page.click('#btnPause'); await waitScreen(page, 'pause');
+  for (const id of ['#tglSound', '#tglMusic']) {
+    assert(await contrast(id) >= 4.5, `контраст включённого ${id}`);
+    await page.click(id); await sleep(250);
+    assert(await contrast(id) >= 4.5, `контраст выключенного ${id}`);
+    await page.click(id);
+  }
+  await page.evaluate(() => {
+    const b = document.createElement('button'); b.className = 'btn'; b.disabled = true; document.body.append(b);
+  }); // состояние проверяется на настоящей кнопке
+  assert(await contrast('button.btn:disabled') >= 4.5, 'контраст отключённой кнопки');
+});
+
+await test('уменьшение движения: смена во время игры', async (track) => {
+  const page = track(await game());
+  await page.click('#btnPlay'); await page.click('#btnGo'); await waitScreen(page, 'play');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.waitForFunction(() => window.__fk.renderer.reduceMotion);
+  await page.evaluate(() => { window.__fk.renderer.flash = 1; window.__fk.renderer.trauma = 1; });
+  await page.waitForFunction(() => window.__fk.renderer.flash === 0);
+  await page.keyboard.press('Space'); await page.waitForFunction(() => window.__fk.sim.status === 'playing');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  await page.waitForFunction(() => !window.__fk.renderer.reduceMotion);
+});
+
+await test('музыка: затухание, быстрый повторный запуск и независимые эффекты', async (track) => {
+  const page = track(await game());
+  const result = await page.evaluate(async () => {
+    const { Sound } = await import('./assets/js/game/audio.js');
+    const ctx = new OfflineAudioContext(2, 24000, 48000);
+    // OfflineAudioContext до рендера suspended, но здесь проверяем автоматику работающего контекста.
+    Object.defineProperty(ctx, 'state', { value: 'running' });
+    const sound = new Sound(); sound.ctx = ctx;
+    const merger = ctx.createChannelMerger(2); merger.connect(ctx.destination);
+    sound.mus = ctx.createGain(); sound.mus.connect(merger, 0, 0);
+    const sfx = ctx.createConstantSource(); sfx.offset.value = 0.3; sfx.connect(merger, 0, 1); sfx.start();
+    sound.startMusic();
+    const old = sound.musicRun, tail = ctx.createConstantSource(); tail.offset.value = 0.2; tail.connect(old); tail.start();
+    sound.setMusic(false);
+    sound.setMusic(true); sound.startMusic();
+    const fresh = sound.musicRun, next = ctx.createConstantSource(); next.offset.value = 0.2; next.connect(fresh); next.start(0.2);
+    const changed = old !== fresh;
+    const rendered = await ctx.startRendering();
+    sound.stopMusic(true);
+    const immediateCtx = new OfflineAudioContext(1, 4800, 48000);
+    Object.defineProperty(immediateCtx, 'state', { value: 'running' });
+    const sleeping = new Sound(); sleeping.ctx = immediateCtx; sleeping.mus = immediateCtx.destination;
+    sleeping.startMusic();
+    const tailOnSleep = immediateCtx.createConstantSource(); tailOnSleep.connect(sleeping.musicRun); tailOnSleep.start();
+    sleeping.stopMusic(true); // сворачивание до приостановки контекста
+    const silentOnWake = (await immediateCtx.startRendering()).getChannelData(0)[2400];
+    const broken = new Sound(); broken.ctx = { createGain() { throw new Error('нет звукового устройства'); } };
+    broken.startMusic();
+    const l = rendered.getChannelData(0), r = rendered.getChannelData(1);
+    return { changed, start: l[480], fading: l[1440], silent: l[4800], resumed: l[14400], sfx: r[4800], silentOnWake, brokenOn: broken.musicOn };
+  });
+  assert(result.changed && result.start > result.fading && result.fading > 0, 'хвост плавно затухает');
+  assert(Math.abs(result.silent) < 0.001 && result.resumed > 0.15, 'старый хвост не возобновляется, новый запуск звучит');
+  assert(result.sfx > 0.29, 'канал эффектов не приглушён');
+  assert(Math.abs(result.silentOnWake) < 0.001 && !result.brokenOn, 'при сворачивании хвост заглушён, отказ устройства безопасен');
 });
 
 await test('сворачивание вкладки ставит игру на паузу', async (track) => {
@@ -541,6 +808,8 @@ await test('финал первого уровня: записка № 10, пе�
   equal((await fastForward(page, 'win')).status, 'won', 'десятый раунд пройден');
   await waitScreen(page, 'win');
   equal(await text(page, '#winEyebrow'), `Уровень 1 пройден · Дорога к ${CONFIG.her.dative}`, 'строка над победой');
+  equal(await text(page, '#winAlbumBonus'), 'Бонус-фото открыто в альбоме.', 'награда первого уровня');
+  assert(await visible(page, '#winAlbumBonus'), 'награда видна в финале');
   equal(await text(page, '#btnNoteLabel'), 'Открыть записку и письмо', 'кнопка записки и письма');
   assert(!(await visible(page, '#btnWinNext')), 'мимо письма пройти нельзя');
   await page.click('#btnNote');
@@ -590,6 +859,8 @@ await test('финал второго уровня: последняя запи�
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
   equal(await text(page, '#winEyebrow'), `Уровень 2 пройден · ${roundNameOf(PER * 2)}`, 'строка над победой');
+  equal(await text(page, '#winAlbumBonus'), 'Бонус-фото открыто в альбоме.', 'награда второго уровня');
+  assert(await visible(page, '#winAlbumBonus'), 'награда видна в финале');
   equal(await text(page, '#btnNoteLabel'), 'Открыть записку и письмо', 'кнопка записки и письма');
   await page.click('#btnNote');
   await waitScreen(page, 'note');
@@ -676,9 +947,13 @@ await test('финал третьего уровня: последняя зап�
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
   equal(await text(page, '#winEyebrow'), `Уровень 3 пройден · ${roundNameOf(TOTAL)}`, 'строка над победой');
+  assert(await visible(page, '#winAlbumBonus'), 'в финале показано сообщение о бонусе');
+  equal(await text(page, '#winAlbumBonus'), 'Бонус-фото открыто в альбоме.', 'сообщение о бонусе');
   await page.click('#btnNote');
   await waitScreen(page, 'note');
   equal(await text(page, '#noteNo'), `Записка № ${TOTAL} из ${CONFIG.notes.length}`, 'номер последней записки');
+  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/trip-promthep-thumb.webp', 'фото последней записки');
+  equal(await text(page, '#notePhoto figcaption'), 'Закат на мысе', 'подпись последней записки');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'note');
   await page.click('#envelope');
@@ -686,6 +961,8 @@ await test('финал третьего уровня: последняя зап�
   equal(await page.evaluate(() => window.__fk.sound.theme), 'letter3', 'у третьего письма своя музыка');
   equal(await text(page, '#noteNo'), `Письмо № ${LEVELS.length} из ${LEVELS.length}`, 'подпись над письмом');
   equal(await text(page, '#noteTitle'), CONFIG.letters[LEVELS.length - 1].title, 'заголовок третьего письма');
+  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/trip-promthep-thumb.webp', 'фото третьего письма');
+  equal(await text(page, '#notePhoto figcaption'), 'Закат на мысе', 'подпись третьего письма');
   equal(await text(page, '#btnNoteNext'), 'В меню', 'после письма — в меню');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'menu');
@@ -702,6 +979,10 @@ await test('финал третьего уровня: последняя зап�
   await page.evaluate(() => window.__fk.go('menu'));
   equal(await page.evaluate(() => window.__fk.renderer.fest), false, 'в меню праздник заканчивается');
   assert(!['letter', 'email', 'letter3'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
+  // Награда открывается по настоящей победе, без ручного редактирования сохранения.
+  await page.goto(ORIGIN + BASE + 'gallery.html', { waitUntil: 'networkidle0' });
+  equal(await page.evaluate(() => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden)), [true, true, true], 'бонусы открыты после прохождения уровней');
+  equal(await page.$eval('[data-bonus-level="3"] .photo', (p) => p.dataset.full), 'assets/img/gallery/bonus-angel.webp', 'бонус третьего уровня');
 });
 
 await test('общий сброс: прогресс, записанный до сброса, обнуляется один раз — в игре и на странице записок', async (track) => {
@@ -766,6 +1047,7 @@ await test('новые раунды: вступление с подсказко�
     assert(!(await visible(page, '#envelope')), `у записки ${id} конверта нет — он только у письма`);
     await page.waitForFunction(() => { const i = document.querySelector('#notePhoto img'); return i && i.complete && i.naturalWidth > 0; }, { timeout: 15000 });
     equal(await text(page, '#notePhoto figcaption'), CONFIG.photos[id].caption, `подпись под фото ${id}`);
+    equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), `assets/img/gallery/${CONFIG.photos[id].file}-thumb.webp`, `фото записки ${id}`);
     equal(await text(page, '#btnNoteNext'), `Дальше · раунд ${ROUNDS[id].no}`, `кнопка под запиской ${id}`);
   }
   equal((await stored(page)).notes, newIds, 'записки новых раундов открыты');
@@ -1254,116 +1536,146 @@ await test('длинные подписи: «Уровень 3 · раунд 10»
   }
 });
 
-await test('стресс: все события, темы, облики и звуки отрабатывают без ошибок', async (track) => {
+// Стресс разделён на изолированные части: так виден прогресс и большая очередь
+// звуковых узлов не сохраняется во время последующей проверки отрисовки.
+// Это тесты API/отрисовки, а не слуховой тест и не замер устройств.
+await test('стресс: звуковые эффекты', async (track) => {
   const page = track(await game({}, '?dev=1'));
-  // звук: настоящий AudioContext, каждое имя звука и каждая тема музыки со всеми настроениями
-  const audio = await page.evaluate(async (themes) => {
+  // Список строится из switch emitSound: иначе новые эффекты молча выпадают из проверки.
+  const src = readFileSync(new URL('../assets/js/game/audio.js', import.meta.url), 'utf8');
+  const start = src.indexOf('  emitSound(name, opt) {');
+  const end = src.indexOf('  /* ---------- музыка:', start);
+  assert(start >= 0 && end > start, 'не найден блок звуков для проверки');
+  const names = [...src.slice(start, end).matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]);
+  assert(names.includes('flap') && names.includes('shell') && names.includes('paper'), 'список звуков неполный');
+  const errors = await page.evaluate((names) => {
     const { sound } = window.__fk;
-    const errors = [];
     sound.unlock();
-    if (!sound.ctx) return { errors: ['AudioContext не создан'], state: null };
-    const names = ['flap', 'heart', 'streak', 'streakEnd', 'near', 'purr', 'seal', 'envelope', 'photo', 'fish', 'power', 'powerEnd', 'pop', 'yarn', 'squeak', 'plop', 'clear', 'croak', 'shield', 'hit', 'gate', 'warn', 'wind', 'win', 'lose', 'star', 'click', 'buy', 'nope', 'meow', 'paper', 'buzz', 'pop2', 'coo', 'crumble', 'clank', 'fizz', 'whistle', 'thunder', 'windwarn', 'нет-такого'];
-    for (const n of names) {
-      try {
-        sound.play(n, { streak: 37 });
-        sound.play(n);
-      } catch (e) {
-        errors.push(`play(${n}): ${e.message}`);
-      }
-    }
-    for (const theme of [...themes, 'rainbow', 'letter', 'нет-такой']) {
-      for (const mood of [{}, { intensity: 0.5 }, { intensity: 1, boost: true }, { intensity: 2, danger: true }, { intensity: -1 }]) {
-        try {
-          sound.setTheme(theme);
-          sound.setMood(mood);
-          sound.musicOn = true;
-          sound.nextTime = 0;
-          for (let i = 0; i < 6; i++) {
-            sound.nextTime = sound.ctx.currentTime - 1; // заставляем расписать следующую порцию нот
-            sound.schedule();
-          }
-        } catch (e) {
-          errors.push(`музыка ${theme} ${JSON.stringify(mood)}: ${e.message}`);
-        }
-      }
-    }
-    sound.musicOn = false;
-    try {
-      sound.duck(0.3);
-      sound.sleep();
-      sound.wake();
-      sound.setSound(false);
-      sound.play('hit');
-      sound.setSound(true);
-    } catch (e) {
-      errors.push('duck/sleep/wake: ' + e.message);
-    }
-    return { errors, state: sound.ctx.state, freq: sound.musFilter.frequency.value };
-  }, ROUNDS.map((l) => l.theme));
-  equal(audio.errors, [], 'звук');
-
-  // картинка: каждый раунд и бесконечный режим, каждое событие, обычный режим и «уменьшить движение»
-  // По одному забегу за вызов: в браузере без видеокарты отрисовка медленная.
-  const drawRun = (label, id) => page.evaluate(async (label, id) => {
-    const fk = window.__fk;
-    const r = fk.renderer;
+    if (!sound.ctx) return ['AudioContext не создан'];
     const errors = [];
-    fk.freeze(true); // рисуем сами, чтобы игровой цикл не мешал
-    const all = ['start', 'flap', 'heart', 'streak', 'streakEnd', 'near', 'fish', 'pop', 'power', 'powerEnd', 'shieldBreak', 'gate', 'warn', 'wind', 'hit', 'splash', 'clear', 'croak', 'coo', 'windWarn', 'suck', 'steam', 'lightning', 'theme', 'win', 'lose', 'dying', 'нет-такого'];
-    const run = (label, start) => {
-      for (const calm of [false, true]) {
-        r.reduceMotion = calm;
-        try {
-          start();
-          const sim = fk.sim;
-          sim.flap();
-          let seen = new Set();
-          for (let i = 0; i < 120 * 70 && (sim.status === 'playing' || sim.status === 'dying'); i++) {
-            sim.inv = Math.max(sim.inv, 0.5);
-            if (i === 300) { sim.shield = true; sim.magnet = 3; sim.catnip = 3; }
-            if (i % 15 === 0) {
-              const wx = sim.dist + sim.miaX;
-              const g = sim.gates.find((x) => x.x + x.w > wx - 20);
-              if (sim.mia.y + sim.mia.vy * 0.07 > (g ? g.gapY + 22 : 330)) sim.flap();
-            }
-            if (label === 'бесконечный' && sim.passed >= 45) { sim.inv = 0; sim.shield = false; sim.hit('test'); }
-            sim.step(1 / 120);
-            for (const ev of sim.events) { seen.add(ev.type); r.handle(ev, sim); }
-            sim.events.length = 0;
-            if (i % 60 === 0) r.draw(sim, 0.05); // кадр раз в полсекунды игрового времени: раундов десять, а отрисовка без видеокарты медленная
-          }
-          // события, которые в этом забеге не встретились, — с полями и без
-          for (const type of all) {
-            r.handle({ type, x: sim.dist + sim.miaX, y: 200, streak: 99, n: 10, bonus: 2, up: true, lives: 1, kind: 'magnet', hue: 1, theme: sim.theme }, sim);
-            r.handle({ type, kind: 'shield', lives: 0 }, sim);
-          }
-          r.hudHeart = { x: 80, y: 20 };
-          r.handle({ type: 'heart', x: sim.dist + 100, y: 300, streak: 3 }, sim);
-          r.fest = true;
-          r.poke(sim);
-          r.addTrauma(5);
-          // отрицательный и нулевой шаг времени, большой шаг — ничего не должно падать
-          for (const dt of [0.016, 0, -0.3, 0.1, 0.016, 0.5, 0.016]) r.draw(sim, dt);
-          for (let i = 0; i < 40; i++) r.draw(sim, 0.25);
-          r.fest = false;
-          if (r.particles.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) errors.push(`${label}: у частицы нечисловые координаты`);
-          if (!Number.isFinite(r.stretch) || !Number.isFinite(r.trauma)) errors.push(`${label}: stretch/trauma стали нечисловыми`);
-          r.particles.length = 0;
-        } catch (e) {
-          errors.push(`${label}${calm ? ' (уменьшить движение)' : ''}: ${e.message}`);
-        }
-      }
-    };
-    if (id) run(label, () => { fk.startRound(id); fk.beginPlay(); });
-    else run(label, () => fk.startEndless());
-    r.reduceMotion = false;
-    fk.go('menu');
-    fk.freeze(false);
+    for (const n of names) {
+      // emitSound не подавляет исключения, в отличие от безопасного публичного play.
+      try { sound.emitSound(n, { streak: 37 }); sound.emitSound(n, {}); }
+      catch (e) { errors.push(`play(${n}): ${e.message}`); }
+    }
+    try {
+      sound.duck(0.3); sound.sleep(); sound.wake();
+      sound.setSound(false); sound.play('hit'); sound.setSound(true);
+    } catch (e) { errors.push('duck/sleep/wake: ' + e.message); }
+    try { sound.play('нет-такого'); } catch (e) { errors.push(`неизвестный звук: ${e.message}`); }
     return errors;
-  }, label, id);
-  for (let id = 1; id <= TOTAL; id++) equal(await drawRun(`раунд ${id}`, id), [], `отрисовка, раунд ${id}`);
-  equal(await drawRun('бесконечный', 0), [], 'отрисовка, бесконечный режим');
+  }, names);
+  equal(errors, [], 'звуковые эффекты');
+});
 
+// Отдельный контекст на тему исключает одновременное накопление всех звуковых графов.
+// На каждом настроении по-прежнему шесть вызовов планировщика; добавлены темы писем 2 и 3.
+await test('стресс: музыкальные темы и настроения', async (track) => {
+  const page = track(await game({}, '?dev=1'));
+  const errors = await page.evaluate(async (themes) => {
+    const { Sound } = await import('./assets/js/game/audio.js');
+    const errors = [];
+    for (const theme of themes) {
+      const sound = new Sound();
+      try {
+        sound.unlock();
+        if (!sound.ctx) throw new Error('AudioContext не создан');
+        sound.startMusic();
+        clearInterval(sound.timer); sound.timer = null;
+        if (!sound.musicRun) throw new Error('Музыкальная шина не создана');
+        for (const mood of [{}, { intensity: 0.5 }, { intensity: 1, boost: true }, { intensity: 2, danger: true }, { intensity: -1 }]) {
+          try {
+            sound.setTheme(theme); sound.setMood(mood);
+            for (let i = 0; i < 6; i++) {
+              sound.nextTime = sound.ctx.currentTime - 1;
+              sound.schedule();
+            }
+          } catch (e) { errors.push(`музыка ${theme} ${JSON.stringify(mood)}: ${e.message}`); }
+        }
+      } catch (e) { errors.push(`музыка ${theme}: ${e.message}`); }
+      finally {
+        sound.stopMusic(true);
+        if (sound.ctx && sound.ctx.state !== 'closed') await sound.ctx.close();
+      }
+    }
+    return errors;
+  }, [...ROUNDS.map((l) => l.theme), 'rainbow', 'letter', 'email', 'letter3', 'нет-такой']);
+  equal(errors, [], 'музыкальные темы');
+});
+
+// Оставляем исходные кадры/шаги и события, но не переносим накопленный граф
+// стресс-теста звука в отрисовку. Отдельная вкладка на группу помогает найти сбой.
+const drawGroups = Array.from({ length: Math.ceil(TOTAL / 10) }, (_, group) =>
+  upTo(TOTAL).slice(group * 10, group * 10 + 10));
+for (const ids of [...drawGroups, [0]]) {
+  const label = ids[0] ? `раунды ${ids[0]}–${ids.at(-1)}` : 'бесконечный режим';
+  await test(`стресс: отрисовка · ${label}`, async (track) => {
+    const page = track(await game({}, '?dev=1'));
+    // картинка: каждый раунд и бесконечный режим, каждое событие, обычный режим и «уменьшить движение»
+    // По одному забегу за вызов: в браузере без видеокарты отрисовка медленная.
+    const drawRun = (label, id) => page.evaluate(async (label, id) => {
+      const fk = window.__fk;
+      const r = fk.renderer;
+      const errors = [];
+      fk.freeze(true); // рисуем сами, чтобы игровой цикл не мешал
+      const all = ['start', 'flap', 'heart', 'streak', 'streakEnd', 'near', 'fish', 'pop', 'power', 'powerEnd', 'shieldBreak', 'gate', 'warn', 'wind', 'hit', 'splash', 'clear', 'croak', 'coo', 'windWarn', 'suck', 'steam', 'lightning', 'theme', 'win', 'lose', 'dying', 'нет-такого'];
+      const run = (label, start) => {
+        for (const calm of [false, true]) {
+          r.reduceMotion = calm;
+          try {
+            start();
+            const sim = fk.sim;
+            sim.flap();
+            let seen = new Set();
+            for (let i = 0; i < 120 * 70 && (sim.status === 'playing' || sim.status === 'dying'); i++) {
+              sim.inv = Math.max(sim.inv, 0.5);
+              if (i === 300) { sim.shield = true; sim.magnet = 3; sim.catnip = 3; }
+              if (i % 15 === 0) {
+                const wx = sim.dist + sim.miaX;
+                const g = sim.gates.find((x) => x.x + x.w > wx - 20);
+                if (sim.mia.y + sim.mia.vy * 0.07 > (g ? g.gapY + 22 : 330)) sim.flap();
+              }
+              if (label === 'бесконечный' && sim.passed >= 45) { sim.inv = 0; sim.shield = false; sim.hit('test'); }
+              sim.step(1 / 120);
+              for (const ev of sim.events) { seen.add(ev.type); r.handle(ev, sim); }
+              sim.events.length = 0;
+              if (i % 60 === 0) r.draw(sim, 0.05); // кадр раз в полсекунды игрового времени: раундов десять, а отрисовка без видеокарты медленная
+            }
+            // события, которые в этом забеге не встретились, — с полями и без
+            for (const type of all) {
+              r.handle({ type, x: sim.dist + sim.miaX, y: 200, streak: 99, n: 10, bonus: 2, up: true, lives: 1, kind: 'magnet', hue: 1, theme: sim.theme }, sim);
+              r.handle({ type, kind: 'shield', lives: 0 }, sim);
+            }
+            r.hudHeart = { x: 80, y: 20 };
+            r.handle({ type: 'heart', x: sim.dist + 100, y: 300, streak: 3 }, sim);
+            r.fest = true;
+            r.poke(sim);
+            r.addTrauma(5);
+            // отрицательный и нулевой шаг времени, большой шаг — ничего не должно падать
+            for (const dt of [0.016, 0, -0.3, 0.1, 0.016, 0.5, 0.016]) r.draw(sim, dt);
+            for (let i = 0; i < 40; i++) r.draw(sim, 0.25);
+            r.fest = false;
+            if (r.particles.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) errors.push(`${label}: у частицы нечисловые координаты`);
+            if (!Number.isFinite(r.stretch) || !Number.isFinite(r.trauma)) errors.push(`${label}: stretch/trauma стали нечисловыми`);
+            r.particles.length = 0;
+          } catch (e) {
+            errors.push(`${label}${calm ? ' (уменьшить движение)' : ''}: ${e.message}`);
+          }
+        }
+      };
+      if (id) run(label, () => { fk.startRound(id); fk.beginPlay(); });
+      else run(label, () => fk.startEndless());
+      r.reduceMotion = false;
+      fk.go('menu');
+      fk.freeze(false);
+      return errors;
+    }, label, id);
+    for (const id of ids) equal(await drawRun(id ? `раунд ${id}` : 'бесконечный', id), [], `отрисовка, ${id ? `раунд ${id}` : 'бесконечный режим'}`);
+  });
+}
+
+await test('стресс: облики', async (track) => {
+  const page = track(await game({}, '?dev=1'));
   // каждый облик загружается и рисуется
   const skins = await page.evaluate(async () => {
     const out = [];

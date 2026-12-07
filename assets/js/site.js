@@ -2,6 +2,7 @@
    кошелёк сердечек в шапке и просмотр фотографий в альбоме. */
 
 import { save } from './storage.js';
+import { roundsOf } from './game/levels.js';
 
 // Страницу вернули кнопкой «Назад» из памяти браузера — в игре за это время мог измениться прогресс.
 window.addEventListener('pageshow', (e) => {
@@ -32,60 +33,89 @@ if (walletBox) {
 const album = document.getElementById('album');
 const box = document.getElementById('lightbox');
 
-if (album && box && typeof box.showModal === 'function') {
-  const photos = Array.from(album.querySelectorAll('.photo'));
+if (album && box) {
+  const allPhotos = Array.from(album.querySelectorAll('.photo'));
+  const bonuses = Array.from(album.querySelectorAll('[data-bonus-level]'));
   const img = document.getElementById('lbImg');
   const cap = document.getElementById('lbCap');
   const count = document.getElementById('lbCount');
+  let photos = [];
   let current = 0;
   let opener = null;
 
   const show = (i) => {
+    if (!photos.length) return;
     current = (i + photos.length) % photos.length;
     const btn = photos[current];
     img.src = btn.dataset.full;
     img.alt = btn.querySelector('img').alt;
     cap.textContent = btn.dataset.cap;
     count.textContent = `${current + 1} / ${photos.length}`;
-    // Соседний кадр подгружаем заранее, чтобы листалось без паузы.
+    // Только открытый соседний кадр: заблокированные бонусы не включаем в просмотр.
     const next = photos[(current + 1) % photos.length];
     new Image().src = next.dataset.full;
   };
 
-  photos.forEach((btn, i) => {
-    btn.addEventListener('click', () => {
-      opener = btn;
-      show(i);
-      box.showModal();
+  const refreshBonuses = () => {
+    const previous = box.open ? photos[current] : null;
+    const progress = save.data.levels;
+    for (const item of bonuses) {
+      const rounds = roundsOf(Number(item.dataset.bonusLevel));
+      const last = rounds[rounds.length - 1];
+      // Совпадает с тем, как игра отмечает победу в финальном раунде уровня.
+      const unlocked = !!(last && progress[last.id]?.done);
+      item.querySelector('.photo').hidden = !unlocked;
+      item.querySelector('.album-bonus__label').hidden = !unlocked;
+      item.querySelector('.album-bonus__locked').hidden = unlocked;
+    }
+    photos = allPhotos.filter((btn) => !btn.hidden);
+    if (previous) {
+      const index = photos.indexOf(previous);
+      if (index < 0) box.close(); // после сброса нельзя продолжать смотреть закрытый бонус
+      else show(index);
+    }
+  };
+  refreshBonuses();
+  // Сохранение могло измениться в другой вкладке. storage.js инвалидирует свой кеш первым.
+  window.addEventListener('storage', refreshBonuses);
+
+  if (typeof box.showModal === 'function') {
+    allPhotos.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const index = photos.indexOf(btn);
+        if (index < 0) return;
+        opener = btn;
+        show(index);
+        box.showModal();
+      });
     });
-  });
 
-  document.getElementById('lbClose').addEventListener('click', () => box.close());
-  document.getElementById('lbPrev').addEventListener('click', () => show(current - 1));
-  document.getElementById('lbNext').addEventListener('click', () => show(current + 1));
+    document.getElementById('lbClose').addEventListener('click', () => box.close());
+    document.getElementById('lbPrev').addEventListener('click', () => show(current - 1));
+    document.getElementById('lbNext').addEventListener('click', () => show(current + 1));
 
-  // Клик по затемнению вокруг фотографии закрывает просмотр.
-  box.addEventListener('click', (e) => {
-    if (e.target === box) box.close();
-  });
-  box.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') show(current - 1);
-    if (e.key === 'ArrowRight') show(current + 1);
-  });
-  box.addEventListener('close', () => {
-    img.removeAttribute('src');
-    if (opener) opener.focus();
-  });
+    // Клик по затемнению вокруг фотографии закрывает просмотр.
+    box.addEventListener('click', (e) => {
+      if (e.target === box) box.close();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') show(current - 1);
+      if (e.key === 'ArrowRight') show(current + 1);
+    });
+    box.addEventListener('close', () => {
+      img.removeAttribute('src');
+      if (opener && !opener.hidden) opener.focus();
+      else opener?.closest('.album-bonus')?.querySelector('.album-bonus__locked')?.focus();
+    });
 
-  // Свайп влево и вправо на телефоне.
-  let startX = null;
-  box.addEventListener('pointerdown', (e) => {
-    startX = e.clientX;
-  });
-  box.addEventListener('pointerup', (e) => {
-    if (startX === null) return;
-    const dx = e.clientX - startX;
-    startX = null;
-    if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
-  });
+    // Свайп влево и вправо на телефоне.
+    let startX = null;
+    box.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+    box.addEventListener('pointerup', (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
+    });
+  }
 }

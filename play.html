@@ -48,7 +48,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
 </svg>
 
-<main class="stage" id="stage" data-screen="loading">
+<main class="stage" id="stage" data-screen="loading" tabindex="-1">
   <canvas id="game" aria-label="Игровое поле Flappy Kitty"></canvas>
 
   <!-- ===== HUD ===== -->
@@ -67,7 +67,7 @@
     <div class="hud__powers" id="hudPowers"></div>
   </div>
 
-  <p class="hint" id="hint" hidden><span>Тапни, чтобы взлететь</span></p>
+  <p class="hint" id="hint" hidden><span>Коснись экрана или нажми пробел, ↑ или W, чтобы взлететь</span></p>
   <p class="toast" id="toast" hidden></p>
   <p class="bubble" id="bubble" hidden></p>
 
@@ -96,6 +96,7 @@
       <h1 class="logo">Flappy <span>Kitty</span></h1>
       <p class="menu__sub"><span data-cat>Мия</span> летит к <span data-her-dative>Насте</span></p>
     </div>
+    <p class="menu__save-warning" id="saveWarning" role="status" hidden>Прогресс сохраняется только в этой вкладке и пропадёт после её закрытия или обновления.</p>
     <nav class="menu__buttons" aria-label="Главное меню">
       <button class="btn btn--big" id="btnPlay" type="button">
         <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="btnPlayLabel">Играть</span>
@@ -192,6 +193,7 @@
       </div>
       <ul class="goals" id="winGoals"></ul>
       <p class="reward"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span id="winHearts">+0</span> в кошелёк</p>
+      <p id="winAlbumBonus" hidden></p>
       <div class="panel__stack">
         <button class="btn" id="btnWinNext" type="button" hidden>Дальше</button>
         <button class="btn" id="btnNote" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg><span id="btnNoteLabel">Открыть записку</span></button>
@@ -214,7 +216,7 @@
       </span>
     </button>
     <p class="envelope__hint" id="envelopeHint" hidden>Нажми на печать</p>
-    <article class="letter" id="letter">
+    <article class="letter" id="letter" tabindex="-1">
       <p class="letter__no" id="noteNo">Записка № 1</p>
       <h2 class="letter__title" id="noteTitle"></h2>
       <div class="letter__text" id="noteText"></div>

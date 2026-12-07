@@ -63,12 +63,15 @@
     <div class="wrap">
       <p class="eyebrow">Альбом</p>
       <h1>Мия в кадре</h1>
-      <p class="lead">32 снимка. На каждом она делает вид, что камера ей безразлична.</p>
+      <p class="lead">33 снимка: по десять в каждом разделе и бонус за каждый пройденный уровень.</p>
+      <p class="muted">Бонус откроется после финального раунда уровня на этом устройстве.</p>
     </div>
   </header>
 
-  <section class="wrap" aria-label="Фотографии">
-    <ul class="album" id="album">
+  <div class="wrap" id="album">
+    <section class="album-section" aria-labelledby="album-title-1">
+      <h2 id="album-title-1">Путь к Насте</h2>
+      <ul class="album">
         <li>
           <button class="photo" type="button" data-full="assets/img/gallery/raincoat-eyes.webp" data-cap="Дождевик надет. Дождя нет">
             <img src="assets/img/gallery/raincoat-eyes-thumb.webp" alt="Мия в розовом дождевике с капюшоном смотрит в камеру большими глазами" width="640" height="865">
@@ -82,28 +85,18 @@
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/selfie.webp" data-cap="Фронталка включилась сама">
-            <img src="assets/img/gallery/selfie-thumb.webp" alt="Мордочка Мии крупным планом" width="640" height="853">
-            <span>Фронталка включилась сама</span>
-          </button>
-        </li>
-        <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/bag.webp" data-cap="Инспекция пакета">
-            <img src="assets/img/gallery/bag-thumb.webp" alt="Мия сидит на столешнице рядом с бумажным пакетом" width="640" height="853">
-            <span>Инспекция пакета</span>
-          </button>
-        </li>
-        <li>
           <button class="photo" type="button" data-full="assets/img/gallery/cake.webp" data-cap="Загадываю желание">
             <img src="assets/img/gallery/cake-thumb.webp" alt="Мия смотрит на маленький торт со свечкой" width="640" height="853" loading="lazy">
             <span>Загадываю желание</span>
           </button>
         </li>
-        <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/raincoat-side.webp" data-cap="Смотрю в будущее">
-            <img src="assets/img/gallery/raincoat-side-thumb.webp" alt="Мия в розовом дождевике смотрит вверх" width="640" height="490" loading="lazy">
-            <span>Смотрю в будущее</span>
+        <li class="album-bonus" data-bonus-level="1" data-bonus-round="3">
+          <button class="photo" type="button" hidden data-full="assets/img/gallery/cake-2.webp" data-cap="Это точно мне?">
+            <img src="assets/img/gallery/cake-2-thumb.webp" alt="Мия оглядывается рядом с тортом со свечкой" width="640" height="853" loading="lazy">
+            <span>Это точно мне?</span>
           </button>
+          <p class="album-bonus__label" hidden>Бонус за уровень 1 · кадр раунда 3</p>
+          <div class="album-bonus__locked" tabindex="-1"><strong>Бонус за уровень 1</strong><span>Откроется после прохождения уровня 1.</span><a href="play.html">Играть</a></div>
         </li>
         <li>
           <button class="photo" type="button" data-full="assets/img/gallery/faucet.webp" data-cap="Из миски — не то">
@@ -124,12 +117,6 @@
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/cake-2.webp" data-cap="Это точно мне?">
-            <img src="assets/img/gallery/cake-2-thumb.webp" alt="Мия оглядывается рядом с тортом со свечкой" width="640" height="853" loading="lazy">
-            <span>Это точно мне?</span>
-          </button>
-        </li>
-        <li>
           <button class="photo" type="button" data-full="assets/img/gallery/sweater.webp" data-cap="Свитер. Выше только небо">
             <img src="assets/img/gallery/sweater-thumb.webp" alt="Мия в коричневом свитере смотрит вверх" width="640" height="853" loading="lazy">
             <span>Свитер. Выше только небо</span>
@@ -139,6 +126,35 @@
           <button class="photo" type="button" data-full="assets/img/gallery/roses.webp" data-cap="Самая живая из игрушек">
             <img src="assets/img/gallery/roses-thumb.webp" alt="Мия сидит на пианино рядом с плюшевым зайцем, на переднем плане корзина белых роз" width="563" height="900" loading="lazy">
             <span>Самая живая из игрушек</span>
+          </button>
+        </li>
+        <li>
+          <button class="photo" type="button" data-full="assets/img/gallery/night.webp" data-cap="Ночной дозор">
+            <img src="assets/img/gallery/night-thumb.webp" alt="Мия в полутьме, один глаз светится" width="640" height="853" loading="lazy">
+            <span>Ночной дозор</span>
+          </button>
+        </li>
+        <li>
+          <button class="photo" type="button" data-full="assets/img/gallery/art-kiss-or-bite.webp" data-cap="Поцелуй или кусь">
+            <img src="assets/img/gallery/art-kiss-or-bite-thumb.webp" alt="Рисунок: кошка в розовой шляпе и платье, подпись «Поцелуй или кусь»" width="640" height="800" loading="lazy">
+            <span>Поцелуй или кусь</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+    <section class="album-section" aria-labelledby="album-title-2">
+      <h2 id="album-title-2">Дорога домой</h2>
+      <ul class="album">
+        <li>
+          <button class="photo" type="button" data-full="assets/img/gallery/selfie.webp" data-cap="Фронталка включилась сама">
+            <img src="assets/img/gallery/selfie-thumb.webp" alt="Мордочка Мии крупным планом" width="640" height="853">
+            <span>Фронталка включилась сама</span>
+          </button>
+        </li>
+        <li>
+          <button class="photo" type="button" data-full="assets/img/gallery/bag.webp" data-cap="Инспекция пакета">
+            <img src="assets/img/gallery/bag-thumb.webp" alt="Мия сидит на столешнице рядом с бумажным пакетом" width="640" height="853">
+            <span>Инспекция пакета</span>
           </button>
         </li>
         <li>
@@ -152,6 +168,14 @@
             <img src="assets/img/gallery/cooktop-up-thumb.webp" alt="Мия сидит на столешнице и смотрит вверх" width="640" height="731" loading="lazy">
             <span>Что там наверху?</span>
           </button>
+        </li>
+        <li class="album-bonus" data-bonus-level="2" data-bonus-round="14">
+          <button class="photo" type="button" hidden data-full="assets/img/gallery/raincoat-side.webp" data-cap="Смотрю в будущее">
+            <img src="assets/img/gallery/raincoat-side-thumb.webp" alt="Мия в розовом дождевике смотрит вверх" width="640" height="490" loading="lazy">
+            <span>Смотрю в будущее</span>
+          </button>
+          <p class="album-bonus__label" hidden>Бонус за уровень 2 · воспоминание к раунду 4</p>
+          <div class="album-bonus__locked" tabindex="-1"><strong>Бонус за уровень 2</strong><span>Откроется после прохождения уровня 2.</span><a href="play.html">Играть</a></div>
         </li>
         <li>
           <button class="photo" type="button" data-full="assets/img/gallery/wink.webp" data-cap="Подмигнула. Или сплю">
@@ -184,90 +208,92 @@
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/night.webp" data-cap="Ночной дозор">
-            <img src="assets/img/gallery/night-thumb.webp" alt="Мия в полутьме, один глаз светится" width="640" height="853" loading="lazy">
-            <span>Ночной дозор</span>
-          </button>
-        </li>
-        <li>
           <button class="photo" type="button" data-full="assets/img/gallery/window.webp" data-cap="Наблюдательный пункт">
             <img src="assets/img/gallery/window-thumb.webp" alt="Мия свернулась на подоконнике у окна" width="640" height="778" loading="lazy">
             <span>Наблюдательный пункт</span>
           </button>
         </li>
+      </ul>
+    </section>
+    <section class="album-section" aria-labelledby="album-title-3">
+      <h2 id="album-title-3">Миссия в Тайланде</h2>
+      <ul class="album">
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/art-kiss-or-bite.webp" data-cap="Поцелуй или кусь">
-            <img src="assets/img/gallery/art-kiss-or-bite-thumb.webp" alt="Рисунок: кошка в розовой шляпе и платье, подпись «Поцелуй или кусь»" width="640" height="800" loading="lazy">
-            <span>Поцелуй или кусь</span>
-          </button>
-        </li>
-        <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/airport.webp" data-cap="Билет не нужен">
-            <img src="assets/img/gallery/airport-thumb.webp" alt="Мия стоит у панорамного окна аэропорта на рассвете, за стеклом самолёт" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-airport.webp" data-cap="Билет не нужен">
+            <img src="assets/img/gallery/trip-airport-thumb.webp" alt="Мия сидит рядом с переноской в аэропорту, за окном самолёт" width="427" height="640" loading="lazy">
             <span>Билет не нужен</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/typhoon.webp" data-cap="Небо сердилось">
-            <img src="assets/img/gallery/typhoon-thumb.webp" alt="Мия сидит в иллюминаторе самолёта, за стеклом грозовые облака" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-typhoon.webp" data-cap="Небо сердилось">
+            <img src="assets/img/gallery/trip-typhoon-thumb.webp" alt="Мия сидит в кресле самолёта рядом с иллюминатором, за которым видна гроза" width="427" height="640" loading="lazy">
             <span>Небо сердилось</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/runway.webp" data-cap="Май Кхао, тридцать метров">
-            <img src="assets/img/gallery/runway-thumb.webp" alt="Мия на песке под лайнером, который идёт на посадку над пляжем Май Кхао" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-runway.webp" data-cap="Май Кхао, тридцать метров">
+            <img src="assets/img/gallery/trip-runway-thumb.webp" alt="Мия сидит на пляже, над ней летит самолёт" width="427" height="640" loading="lazy">
             <span>Май Кхао, тридцать метров</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/patong.webp" data-cap="Смешная шляпа. Хорошая.">
-            <img src="assets/img/gallery/patong-thumb.webp" alt="Мия лежит рядом с полотенцем и соломенной шляпой на пляже Патонг" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-patong.webp" data-cap="Смешная шляпа. Хорошая.">
+            <img src="assets/img/gallery/trip-patong-thumb.webp" alt="Мия лежит на пляжном полотенце рядом с соломенной шляпой" width="427" height="640" loading="lazy">
             <span>Смешная шляпа. Хорошая.</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/longtail.webp" data-cap="Меня не выгоняют">
-            <img src="assets/img/gallery/longtail-thumb.webp" alt="Мия на носу длиннохвостой лодки, впереди скалы Пхи-Пхи" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-longtail.webp" data-cap="Меня не выгоняют">
+            <img src="assets/img/gallery/trip-longtail-thumb.webp" alt="Мия сидит в длиннохвостой лодке на фоне моря и скал" width="427" height="640" loading="lazy">
             <span>Меня не выгоняют</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/karon.webp" data-cap="Краб был маленький, но гордый">
-            <img src="assets/img/gallery/karon-thumb.webp" alt="Мия на мокром песке под красным флагом Карона" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-karon.webp" data-cap="Краб был маленький, но гордый">
+            <img src="assets/img/gallery/trip-karon-thumb.webp" alt="Мия смотрит на краба на мокром песке, на фоне моря виден красный флаг" width="427" height="640" loading="lazy">
             <span>Краб был маленький, но гордый</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/oldtown.webp" data-cap="Ты искала меня">
-            <img src="assets/img/gallery/oldtown-thumb.webp" alt="Мия стоит на подоконнике над улицей Старого города в фонариках" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-oldtown.webp" data-cap="Ты искала меня">
+            <img src="assets/img/gallery/trip-oldtown-thumb.webp" alt="Мия лежит на подоконнике над улицей с фонариками" width="427" height="640" loading="lazy">
             <span>Ты искала меня</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/tuk-tuk.webp" data-cap="Тук-тук">
-            <img src="assets/img/gallery/tuk-tuk-thumb.webp" alt="Мия сидит на скамейке ночного рынка, рядом тук-туки и прилавки" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-tuk-tuk.webp" data-cap="Тук-тук">
+            <img src="assets/img/gallery/trip-tuk-tuk-thumb.webp" alt="Мия сидит в тук-туке на фоне вечернего рынка" width="427" height="640" loading="lazy">
             <span>Тук-тук</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/buddha.webp" data-cap="Высоко">
-            <img src="assets/img/gallery/buddha-thumb.webp" alt="Мия на мраморной ступени лестницы, выше — белая статуя Биг Будды" width="560" height="857" loading="lazy">
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-buddha.webp" data-cap="Высоко">
+            <img src="assets/img/gallery/trip-buddha-thumb.webp" alt="Мия сидит на мраморных ступенях перед белой статуей Будды" width="427" height="640" loading="lazy">
             <span>Высоко</span>
           </button>
         </li>
         <li>
-          <button class="photo" type="button" data-full="assets/img/gallery/promthep.webp" data-cap="Утро на мысе">
-            <img src="assets/img/gallery/promthep-thumb.webp" alt="Мия на парапете мыса Промтеп, рядом два стакана манго-шейка" width="560" height="857" loading="lazy">
-            <span>Утро на мысе</span>
+          <button class="photo" type="button" data-full="assets/img/gallery/trip-promthep.webp" data-cap="Закат на мысе">
+            <img src="assets/img/gallery/trip-promthep-thumb.webp" alt="Мия сидит у моря на закате рядом со столиком и двумя стаканами манго-шейка" width="427" height="640" loading="lazy">
+            <span>Закат на мысе</span>
           </button>
         </li>
-    </ul>
-  </section>
+        <li class="album-bonus" data-bonus-level="3">
+          <button class="photo" type="button" hidden data-full="assets/img/gallery/bonus-angel.webp" data-cap="Мия-ангел">
+            <img src="assets/img/gallery/bonus-angel-thumb.webp" alt="Мия с белыми крыльями и нимбом сидит на облаке" width="361" height="640" loading="lazy">
+            <span>Мия-ангел</span>
+          </button>
+          <p class="album-bonus__label" hidden>Бонус за уровень 3</p>
+          <div class="album-bonus__locked" tabindex="-1"><strong>Бонус за уровень 3</strong><span>Откроется после прохождения уровня 3.</span><a href="play.html">Играть</a></div>
+        </li>
+      </ul>
+    </section>
+  </div>
 
   <dialog class="lightbox" id="lightbox" aria-label="Просмотр фотографии">
     <div class="lightbox__in">
       <div class="lightbox__bar">
-        <span id="lbCount">1 / 32</span>
+        <span id="lbCount">1 / 30</span>
         <button class="roundbtn" type="button" id="lbClose" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <figure><img id="lbImg" src="" alt=""></figure>

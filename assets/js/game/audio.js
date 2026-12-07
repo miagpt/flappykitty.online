@@ -515,6 +515,16 @@ export class Sound {
   startMusic(theme) {
     if (theme) this.theme = theme;
     if (!this.music || !this.ctx || this.musicOn) return;
+    // Каждый запуск получает отдельную шину: старые ноты не оживут при быстром повторном включении.
+    try {
+      this.musicRun = this.ctx.createGain();
+      this.musicRun.gain.value = 1;
+      this.musicRun.connect(this.mus);
+    } catch (e) {
+      // Ошибка звукового устройства не должна мешать играть.
+      this.musicRun = null;
+      return;
+    }
     this.musicOn = true;
     this.nextTime = this.ctx.currentTime + 0.08;
     this.timer = setInterval(() => {
@@ -526,10 +536,26 @@ export class Sound {
     }, 60);
   }
 
-  stopMusic() {
+  stopMusic(immediate = false) {
     this.musicOn = false;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    const run = this.musicRun;
+    this.musicRun = null;
+    if (!run || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      run.gain.cancelScheduledValues(t);
+      run.gain.setValueAtTime(run.gain.value, t);
+      // Если контекст уже приостановлен, старый хвост не должен звучать после возврата.
+      if (!immediate && this.ctx.state === 'running') run.gain.linearRampToValueAtTime(0, t + 0.05);
+      else run.gain.setValueAtTime(0, t);
+    } catch (e) {
+      run.disconnect();
+      return;
+    }
+    // Длинные ноты заканчиваются сами; отсоединяем их шину и после сворачивания вкладки.
+    setTimeout(() => run.disconnect(), 5000);
   }
 
   setTheme(theme) {
@@ -578,7 +604,7 @@ export class Sound {
     const eighth = 60 / bpm / 2;
     const root = 60 + (ROOTS[this.theme] || 0);
     const prog = minor ? PROG.minor : PROG.major;
-    const out = this.mus;
+    const out = this.musicRun;
     // Если страница подвисла, не доигрываем пропущенные ноты разом — продолжаем с текущего момента.
     if (this.nextTime < this.ctx.currentTime) this.nextTime = this.ctx.currentTime + 0.05;
     while (this.nextTime < this.ctx.currentTime + 0.25) {

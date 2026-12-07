@@ -626,7 +626,8 @@ export class Sim {
     }
 
     const wx = this.dist + this.miaX; // позиция Мии в мире
-    const ghost = this.inv > 0 || this.catnip > 0;
+    // Удар или щит могут включить неуязвимость в том же шаге.
+    const ghost = () => this.inv > 0 || this.catnip > 0;
 
     // потолок и пол
     if (m.y < RADIUS) {
@@ -635,7 +636,7 @@ export class Sim {
     }
     if (m.y > GROUND - RADIUS) {
       m.y = GROUND - RADIUS;
-      if (!ghost) this.hit('ground');
+      if (!ghost()) this.hit('ground');
       if (this.status === 'playing') m.vy = -430;
     }
 
@@ -668,7 +669,7 @@ export class Sim {
       }
       if (circleRect(wx, m.y, RADIUS, g.x, -2000, g.w, top + 2000) || circleRect(wx, m.y, RADIUS, g.x, bot, g.w, GROUND - bot + 400)) {
         g.bumped = true;
-        if (ghost) {
+        if (ghost()) {
           // не даём неуязвимости закончиться внутри препятствия
           if (this.inv > 0) this.inv = Math.max(this.inv, 0.15);
           if (this.catnip > 0 && this.catnip < 0.15) this.inv = Math.max(this.inv, 0.2);
@@ -931,12 +932,12 @@ export class Sim {
       if (h.type === 'plane' && h.state !== 'fly') continue;
       if (h.type === 'firework') {
         // залп сверху: задевает всё, что выше точки
-        if (h.state === 'strike' && !ghost && Math.abs(h.x - wx) < h.r + RADIUS - 2 && m.y - RADIUS + 6 < h.y) this.hit('firework');
+        if (h.state === 'strike' && !ghost() && Math.abs(h.x - wx) < h.r + RADIUS - 2 && m.y - RADIUS + 6 < h.y) this.hit('firework');
         continue;
       }
       if (h.type === 'lightning') {
         // разряд — отрезок от верха экрана до точки: задевает всё, что выше неё
-        if (h.state === 'strike' && !ghost && Math.abs(h.x - wx) < h.r + RADIUS - 3 && m.y - RADIUS + 6 < h.y) this.hit('lightning');
+        if (h.state === 'strike' && !ghost() && Math.abs(h.x - wx) < h.r + RADIUS - 3 && m.y - RADIUS + 6 < h.y) this.hit('lightning');
         continue;
       }
       const dx = h.x - wx;
@@ -947,7 +948,7 @@ export class Sim {
           h.dead = true;
           this.hearts += 2;
           this.emit('pop', { x: h.x, y: h.y, hue: h.hue, kind: h.type });
-        } else if (!ghost) {
+        } else if (!ghost()) {
           h.dead = true;
           this.hit(h.type);
         } else if (this.catnip > 0) {

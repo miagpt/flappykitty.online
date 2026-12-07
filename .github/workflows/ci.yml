@@ -67,3 +67,5 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome || command -v chromium-browser || command -v chromium)"
           echo "Браузер: $CHROME_PATH"
           npm run test:e2e
+          npm run test:storage-browser
+          npm run test:sw-browser

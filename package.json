@@ -9,12 +9,16 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "start:pages": "node tools/serve.mjs --base=/flappykitty.online/",
-    "test": "npm run test:unit && npm run test:site && npm run test:bot",
-    "test:unit": "node tools/unit-test.mjs",
+    "test": "npm run test:unit && npm run test:site && npm run test:infra && npm run test:bot",
+    "test:unit": "node tools/unit-test.mjs && node tools/storage-test.mjs",
     "test:site": "node tools/check-site.mjs",
+    "test:infra": "node tools/infra-test.mjs",
     "test:bot": "node tools/bot-test.mjs",
+    "test:storage-browser": "node tools/storage-browser-test.mjs",
+    "test:sw-browser": "node tools/sw-browser-test.mjs",
     "test:e2e": "node tools/e2e.mjs",
-    "test:dom": "node tools/scenarios.mjs",
-    "test:all": "npm test && npm run test:dom"
+    "test:dom": "node tools/scenarios.mjs && node tools/test-scenarios-runner.mjs",
+    "test:all": "npm test && npm run test:dom",
+    "test:devices": "node tools/device-test.mjs"
   }
 }

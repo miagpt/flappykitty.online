@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-11'; // третий уровень на десять раундов: ночной рынок, Биг Будда и новые фото
+const VERSION = 'fk-14'; // бонусы альбома
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -59,6 +59,11 @@ const CORE = [
   'assets/img/gallery/sweater-thumb.webp',
   'assets/img/gallery/raincoat-eyes-thumb.webp',
   'assets/img/gallery/raincoat-side-thumb.webp',
+  'assets/img/gallery/raincoat-side.webp',
+  'assets/img/gallery/cake-2-thumb.webp',
+  'assets/img/gallery/cake-2.webp',
+  'assets/img/gallery/bonus-angel-thumb.webp',
+  'assets/img/gallery/bonus-angel.webp',
   'assets/img/gallery/frog-thumb.webp',
   'assets/img/gallery/council-thumb.webp',
   'assets/img/gallery/art-kiss-or-bite-thumb.webp',
@@ -75,26 +80,35 @@ const CORE = [
   'assets/img/gallery/wink-thumb.webp',
   'assets/img/gallery/selfie-thumb.webp',
   // третий уровень — десять кадров поездки
-  'assets/img/gallery/airport-thumb.webp',
-  'assets/img/gallery/typhoon-thumb.webp',
-  'assets/img/gallery/runway-thumb.webp',
-  'assets/img/gallery/patong-thumb.webp',
-  'assets/img/gallery/longtail-thumb.webp',
-  'assets/img/gallery/karon-thumb.webp',
-  'assets/img/gallery/oldtown-thumb.webp',
-  'assets/img/gallery/tuk-tuk-thumb.webp',
-  'assets/img/gallery/buddha-thumb.webp',
-  'assets/img/gallery/promthep-thumb.webp',
+  'assets/img/gallery/trip-airport-thumb.webp',
+  'assets/img/gallery/trip-typhoon-thumb.webp',
+  'assets/img/gallery/trip-runway-thumb.webp',
+  'assets/img/gallery/trip-patong-thumb.webp',
+  'assets/img/gallery/trip-longtail-thumb.webp',
+  'assets/img/gallery/trip-karon-thumb.webp',
+  'assets/img/gallery/trip-oldtown-thumb.webp',
+  'assets/img/gallery/trip-tuk-tuk-thumb.webp',
+  'assets/img/gallery/trip-buddha-thumb.webp',
+  'assets/img/gallery/trip-promthep-thumb.webp',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      // по одному файлу: если какой-то не скачался, остальные всё равно сохранятся
-      .then((cache) => Promise.all(CORE.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {}))))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    // Не удаляем уже существующий кеш той же версии: он может обслуживать открытые вкладки.
+    const existed = (await caches.keys()).includes(CACHE);
+    const cache = await caches.open(CACHE);
+    // Фотографии, значки и шрифты необязательны; все облики обязательны:
+    // без запасного облика super игра не завершит запуск без сети.
+    const optional = (url) => /\.(webp|png|jpe?g|svg|woff2)$/.test(url) && !url.startsWith('assets/img/skins/');
+    const results = await Promise.allSettled(CORE.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
+    const missing = CORE.filter((url, i) => !optional(url) && results[i].status === 'rejected');
+    if (missing.length) {
+      // Старый worker ищет по всем кешам: не оставляем ему неполную новую копию.
+      if (!existed) await caches.delete(CACHE).catch(() => {});
+      throw new Error(`Не удалось сохранить обязательные файлы: ${missing.join(', ')}`);
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -115,7 +129,8 @@ function store(request, response) {
 }
 
 // play.html?round=3 и play.html — одна и та же страница
-const fromCache = (request) => caches.match(request, { ignoreSearch: true });
+// Отказ Cache API не должен подвесить ответ или скрыть доступный сетевой ресурс.
+const fromCache = (request) => caches.open(CACHE).then((cache) => cache.match(request, { ignoreSearch: true })).catch(() => undefined);
 
 function networkFirst(request) {
   return new Promise((resolve) => {
@@ -126,8 +141,8 @@ function networkFirst(request) {
         resolve(r);
       }
     };
-    // сеть молчит три секунды — отдаём сохранённую копию, если она есть
-    const timer = setTimeout(() => fromCache(request).then(done), 3000);
+    // Сеть молчит три секунды — отдаём копию или завершаем сетевой ошибкой.
+    const timer = setTimeout(() => fromCache(request).then((c) => done(c || Response.error())), 3000);
     fetch(request)
       .then((response) => {
         clearTimeout(timer);

@@ -145,6 +145,31 @@ test('бесконечный режим использует только сущ
   assert.deepEqual([...ENDLESS_THEMES].sort(), ROUNDS.map((l) => l.theme).sort(), 'в бесконечном режиме — миры всех раундов');
 });
 
+test('бесконечный режим: опасности каждого мира третьего уровня', () => {
+  const expected = { airport: 'wind', typhoon: 'lightning', runway: 'plane', patong: 'drone', longtail: 'monkey',
+    karon: 'crab', oldtown: 'firecracker', nightmarket: 'scooter', bigbuddha: 'swirl', promthep: 'firework' };
+  assert.deepEqual(Object.keys(expected).sort(), roundsOf(3).map((r) => r.theme).sort());
+  for (const [theme, hazard] of Object.entries(expected)) {
+    assert.deepEqual(endlessParams(0, [theme]).hazards, []);
+    assert.deepEqual(endlessParams(6, [theme]).hazards, ['balloon']);
+    assert.deepEqual(endlessParams(12, [theme]).hazards, [hazard]);
+    assert.deepEqual(endlessParams(60, [theme]).hazards, [hazard, 'cucumber']);
+    if (hazard === 'wind') {
+      const sim = new Sim({ mode: 'endless', seed: 7, worlds: [theme] });
+      sim.worlds = [theme]; sim.passed = 12; sim.spawned = 12; sim.wind.timer = 0; sim.flap(); sim.step(DT);
+      assert.ok(sim.events.some((e) => e.type === 'windWarn'), 'ветер запускается в симуляции');
+    } else {
+      const sim = new Sim({ mode: 'endless', seed: 7, worlds: [theme] });
+      sim.worlds = [theme]; sim.spawned = 12;
+      for (let i = 0; i < 100; i++) sim.spawnGate();
+      assert.ok(sim.hazards.some((h) => h.type === hazard), `${theme}: не сгенерирована ${hazard}`);
+    }
+  }
+  for (const th of ENDLESS_THEMES) for (const n of [12, 59, 60, 180]) {
+    assert.ok(endlessParams(n, [th]).hazards.every((h) => typeof h === 'string' && HAZARDS.includes(h)), `${th}: отсутствует корректная опасность`);
+  }
+});
+
 test('бесконечный режим: порядок миров свой у каждого забега, начинается с гостиной', () => {
   const orders = new Set();
   for (let seed = 1; seed <= 12; seed++) {
@@ -342,6 +367,37 @@ test('пузырь спасает от одного удара и не отни�
   assert.equal(sim.lives, 3);
   assert.equal(sim.lostLives, 0);
   assert.ok(sim.inv > 0, 'после пузыря должна быть короткая неуязвимость');
+});
+
+test('одновременные столкновения не снимают несколько жизней и не обходят щит', () => {
+  const make = () => {
+    const sim = new Sim({ roundId: 1, viewW: 380, seed: 1 });
+    sim.flap();
+    sim.gates = []; sim.items = []; sim.emitters = []; sim.hazards = []; sim.nextGateX = 1e9; sim.events = [];
+    return sim;
+  };
+  const drop = (sim) => ({ type: 'drop', x: sim.miaX + sim.speed * DT, y: sim.mia.y, vy: 0, r: 9 });
+  let sim = make();
+  sim.hazards = [drop(sim), drop(sim)]; sim.step(DT);
+  assert.equal(sim.lives, 2);
+  assert.equal(sim.events.filter((e) => e.type === 'hit').length, 1);
+  sim = make();
+  sim.shield = true; sim.hazards = [drop(sim), drop(sim)]; sim.step(DT);
+  assert.equal(sim.lives, 3); assert.equal(sim.shield, false);
+  assert.equal(sim.events.filter((e) => e.type === 'shieldBreak').length, 1);
+  assert.equal(sim.events.filter((e) => e.type === 'hit').length, 0);
+  sim = make();
+  sim.catnip = 1; sim.hazards = [drop(sim), drop(sim)]; sim.step(DT);
+  assert.equal(sim.lives, 3);
+  sim = make();
+  sim.gates = [{ x: sim.miaX - 20, w: 78, gapY: 100, baseY: 100, gap: 100, amp: 0, passed: false }];
+  sim.hazards = [drop(sim)]; sim.step(DT);
+  assert.equal(sim.lives, 2, 'ворота и опасность в одном шаге — один удар');
+  assert.equal(sim.events.filter((e) => e.type === 'hit').length, 1);
+  sim = make();
+  sim.mia.y = WORLD.GROUND - WORLD.RADIUS + 1;
+  sim.hazards = [drop(sim)]; sim.step(DT);
+  assert.equal(sim.lives, 2, 'пол и опасность — один удар');
 });
 
 test('в бесконечном режиме одна жизнь, раунд не кончается', () => {
@@ -783,19 +839,25 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     for (const k of Object.keys(THEMES)) s.setTheme(k);
     s.setTheme('letter');
     s.setTheme('email'); // музыка второго письма
+    s.setTheme('letter3'); // музыка третьего письма
     assert.deepEqual([...unknownThemes], [], `незнакомые темы музыки: ${[...unknownThemes].join(', ')}`);
   });
   test('все звуки, которые зовёт игра, есть в audio.js', () => {
     const src = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
-    const defined = new Set([...src.matchAll(/case '([a-z0-9]+)':/g)].map((m) => m[1]));
+    const defined = new Set([...src.matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]));
     const called = new Set();
     for (const f of ['assets/js/game/main.js', 'assets/js/love.js', 'assets/js/site.js']) {
-      for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/\.play\('([a-z0-9]+)'/g)) called.add(m[1]);
+      for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/\.play\('([A-Za-z0-9]+)'/g)) called.add(m[1]);
     }
     const missing = [...called].filter((c) => !defined.has(c));
     assert.deepEqual(missing, [], `звуки без ветки в audio.js: ${missing.join(', ')}`);
   });
 }
+
+test('согласованные подсказки раундов 23 и 25', () => {
+  assert.equal(ROUNDS[22].tip, 'Перед самолётом появляются огни. Самолёт идёт на посадку по диагонали и тянет Мию вниз — маши чаще.');
+  assert.equal(ROUNDS[24].tip, 'Просветы движутся вверх-вниз. Обезьяна прыгает навстречу, медуза всплывает снизу.');
+});
 
 /* ---------- события симуляции ---------- */
 
