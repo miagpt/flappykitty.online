@@ -8,7 +8,7 @@
 | Кому | Что читать |
 | --- | --- |
 | Владельцу | этот файл и [docs/PLAN.md](docs/PLAN.md) — что осталось сделать руками |
-| ИИ-агенту с доступом к репозиторию | [AGENTS.md](AGENTS.md) — правила, карта кода, проверки; [docs/PROJECT.md](docs/PROJECT.md) — где мы сейчас и почему так; очередь задач — во второй части [docs/PLAN.md](docs/PLAN.md) |
+| ИИ-агенту с доступом к репозиторию | [AGENTS.md](AGENTS.md) — правила, карта кода, проверки; [docs/PROJECT.md](docs/PROJECT.md) — где мы сейчас и почему так; [docs/ROADMAP.md](docs/ROADMAP.md) — категории будущих сессий и PR; [docs/TEXT-AUDIT.md](docs/TEXT-AUDIT.md) — аудит текстов и редакторские предложения; [docs/PLAN.md](docs/PLAN.md) — план владельца |
 
 ## Состояние
 
