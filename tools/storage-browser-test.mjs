@@ -67,7 +67,7 @@ try {
       return { shown: !warn.hidden, text: warn.textContent.trim(), horizontal: r.left >= m.left && r.right <= m.right, compact: r.height <= 120,
         canScroll: menu.scrollHeight >= menu.clientHeight, button: !!btn };
     });
-    assert.deepEqual(info, { shown: true, text: 'Прогресс сохраняется только в этой вкладке и пропадёт после её закрытия или обновления.', horizontal: true, compact: true, canScroll: true, button: true });
+    assert.deepEqual(info, { shown: true, text: 'Сейчас браузер не может сохранить прогресс. Пока эта вкладка открыта, можно играть, но после закрытия или обновления всё исчезнет.', horizontal: true, compact: true, canScroll: true, button: true });
     await game.click('#btnPlay');
     await game.waitForFunction(() => window.__fk.screen === 'intro');
     await game.click('[data-name="intro"] [data-go="menu"]');
