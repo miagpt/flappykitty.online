@@ -902,9 +902,13 @@ function showWin() {
   });
   // Цель и звезда используют один и тот же точный порог; ниже него не округляем вверх.
   const fraction = sim.heartsTotal ? sim.pathHearts / sim.heartsTotal : 1;
+  const ratio = fraction < 0.7 ? Math.floor(fraction * 100) : Math.round(fraction * 100);
+  const heartGoal = fraction >= 0.7
+    ? 'Собрала достаточно сердечек — 70% от всех на маршруте'
+    : `Собрала ${ratio}% сердечек — до цели 70%`;
   const goals = [
     [true, 'Долетела до финиша'],
-    [fraction >= 0.7, 'Собрала достаточно сердечек — 70% от всех на маршруте'],
+    [fraction >= 0.7, heartGoal],
     [sim.lostLives === 0, sim.lostLives === 0 ? 'Не потеряла ни одной жизни' : `Потеряно жизней: ${sim.lostLives}`],
   ];
   $('#winGoals').innerHTML = goals.map(([ok, text]) => `<li class="${ok ? 'done' : ''}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>${text}</li>`).join('');

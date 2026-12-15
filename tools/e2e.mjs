@@ -278,7 +278,7 @@ await test('альбом: фото открывается, листается с
   const page = track(await open('gallery.html', { w: 1280, h: 800 }));
   const total = await page.evaluate(() => document.querySelectorAll('.photo:not([hidden])').length);
   equal(total, 30, 'сначала открыты только обычные фотографии');
-  assert((await text(page, '.page-head .lead')).startsWith('33'), 'в заголовке должно быть 33 снимка');
+  assert((await text(page, '.page-head .lead')).startsWith('30'), 'в заголовке должно быть 30 снимков по раундам');
   await page.click('.photo:nth-of-type(1)');
   await page.waitForFunction(() => document.getElementById('lightbox').open);
   equal(await text(page, '#lbCount'), `1 / ${total}`, 'счётчик');
@@ -581,7 +581,7 @@ await test('подсказка управления помещается на р
   for (const [w, h] of [[320, 480], [360, 740], [568, 320], [1280, 800]]) {
     const page = track(await game({ w, h }));
     await page.click('#btnPlay'); await page.click('#btnGo'); await waitScreen(page, 'play');
-    equal(await text(page, '#hint'), 'Коснись экрана или нажми пробел, ↑ или W, чтобы взлететь', 'текст подсказки');
+    equal(await text(page, '#hint'), 'Тапни или кликни по полю, либо нажми пробел, ↑ или W — Мия взмахнёт крыльями.', 'текст подсказки');
     const ok = await page.evaluate(() => {
       const r = document.querySelector('#hint span').getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect();
       const fk = window.__fk, canvas = document.querySelector('#game').getBoundingClientRect();

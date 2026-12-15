@@ -239,7 +239,11 @@ NAMES.push('звёзды и цель: точный порог 70 процент�
     sim.status = 'won'; sim.pathHearts = collected; sim.heartsTotal = total; sim.lostLives = 0;
     fk.showWin();
     equal(q('#winGoals li:nth-child(2)').classList.contains('done'), done, 'галочка у цели');
-    equal(text('#winGoals li:nth-child(2)'), `Собрала ${shownPercent}% сердечек (нужно 70%)`, 'процент');
+    equal(
+      text('#winGoals li:nth-child(2)'),
+      done ? 'Собрала достаточно сердечек — 70% от всех на маршруте' : `Собрала ${shownPercent}% сердечек — до цели 70%`,
+      'процент'
+    );
     equal(q('#winStars').getAttribute('aria-label'), `Звёзд: ${stars} из 3`, 'число звёзд');
   }
 });
@@ -366,7 +370,7 @@ NAMES.push('альбом: все фото на месте, у каждого е�
   equal(qa('.album-bonus').length, 3, 'по бонусу на уровень');
   assert(qa('.album-bonus .photo').every((p) => p.hidden), 'бонусы закрыты без пройденных уровней');
   const head = text('.page-head .lead');
-  assert(head.startsWith(String(photos.length)), `в заголовке должно быть ${photos.length} снимков, а там: ${head}`);
+  assert(head.startsWith('30 снимков по раундам'), `в заголовке должно быть 30 снимков по раундам, а там: ${head}`);
   for (const p of photos) {
     const img = p.querySelector('img');
     assert(img && img.getAttribute('src') && img.getAttribute('alt') !== null, 'у фото нет картинки или alt');
