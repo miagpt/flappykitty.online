@@ -5,6 +5,7 @@ import { WORLD } from './levels.js';
 
 const G = WORLD.GROUND;
 const TAU = Math.PI * 2;
+const mod = (n, m) => ((n % m) + m) % m;
 
 export const hash = (n) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -1594,7 +1595,7 @@ export const THEMES = {
         const bh = 50 + hash(i + 4) * 55;
         const bx = x + 30;
         const by = G - bh;
-        ctx.fillStyle = ['#B08A5E', '#9E7A50', '#C29A6A'][i % 3];
+        ctx.fillStyle = ['#B08A5E', '#9E7A50', '#C29A6A'][mod(i, 3)];
         ctx.fillRect(bx, by, bw, bh);
         ctx.fillStyle = 'rgba(255,255,255,.22)';
         ctx.fillRect(bx, by, bw, 6);
@@ -1761,7 +1762,7 @@ export const THEMES = {
         const cx = x + 60;
         const cy = G - 34 - hash(i) * 26;
         const r = 22 + hash(i + 5) * 12;
-        ctx.fillStyle = ['#F58CA5', '#9CC79A', '#C9A7E8', '#F4C97B'][i % 4];
+        ctx.fillStyle = ['#F58CA5', '#9CC79A', '#C9A7E8', '#F4C97B'][mod(i, 4)];
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, TAU);
         ctx.fill();
@@ -1920,7 +1921,7 @@ export const THEMES = {
       tile(W, scroll, 0.09, 220, (x, i) => {
         const bh = 190 + hash(i) * 130;
         const bw = 150;
-        ctx.fillStyle = ['#E7D3C4', '#D8C6D8', '#CFE0D4', '#E9DCC3'][i % 4];
+        ctx.fillStyle = ['#E7D3C4', '#D8C6D8', '#CFE0D4', '#E9DCC3'][mod(i, 4)];
         ctx.fillRect(x + 20, G - bh, bw, bh);
         ctx.fillStyle = 'rgba(255,255,255,.5)';
         for (let r = 0; r < Math.floor(bh / 48); r++) {
@@ -2082,19 +2083,19 @@ export const THEMES = {
       tile(W, scroll, 0.12, 260, (x, i) => {
         const bx = x + 40;
         const by = G - 150 - hash(i) * 60;
-        ctx.fillStyle = ['#F58CA5', '#8FC7E8', '#F4C97B', '#9CC79A'][i % 4];
+        ctx.fillStyle = ['#F58CA5', '#8FC7E8', '#F4C97B', '#9CC79A'][mod(i, 4)];
         rr(ctx, bx, by, 64, 64, 8);
         ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,.85)';
         ctx.font = 'bold 30px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('МЯУ'[i % 3], bx + 32, by + 34);
+        ctx.fillText('МЯУ'[mod(i, 3)], bx + 32, by + 34);
       }, 110);
       // мячики
       tile(W, scroll, 0.35, 190, (x, i) => {
         const cy = G - 24 - hash(i + 3) * 18;
-        ctx.fillStyle = ['#F58CA5', '#8FD3F4', '#C9A7E8'][i % 3];
+        ctx.fillStyle = ['#F58CA5', '#8FD3F4', '#C9A7E8'][mod(i, 3)];
         ctx.beginPath();
         ctx.arc(x + 50, cy, 20, 0, TAU);
         ctx.fill();

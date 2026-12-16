@@ -203,7 +203,7 @@ export class Sim {
     const next = Math.min(target, this.miaX + this.dist);
     const delta = this.miaX - next;
     if (delta) {
-      this.dist += delta;
+      this.dist = Math.max(0, this.dist + delta);
       this.miaX = next;
     }
     if (grew) this.fill();

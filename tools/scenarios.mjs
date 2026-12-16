@@ -656,6 +656,26 @@ NAMES.push('игра: повторный showWin не удваивает бон�
   equal(fk.sound.musicOn, false, 'воспроизведение музыки остановлено');
 });
 
+NAMES.push('игра: в меню на широком экране нет опасностей, а сворачивание после победы сохраняет раунд без музыки'); await test('игра: в меню на широком экране нет опасностей, а сворачивание после победы сохраняет раунд без музыки', async () => {
+  const fk = await game({ levels: { 1: { done: true, stars: 3, hearts: 10 } } }, '', 'menu');
+  // Расширяем холст до 1080 (раунд 2 — кухня, раньше там оставался кран в emitters).
+  fk.renderer.viewW = 1080;
+  fk.go('menu');
+  equal(fk.sim.hazards.length, 0, 'в меню не остаются hazards');
+  equal(fk.sim.emitters.length, 0, 'в меню не остаются emitters');
+
+  // Сворачивание вкладки во время 1.5с паузы после победы фиксирует победу и не запускает музыку.
+  fk.startRound(2);
+  fk.beginPlay();
+  fk.sim.status = 'won';
+  fk.sim.hearts = 8; fk.sim.pathHearts = 8; fk.sim.heartsTotal = 8; fk.sim.lostLives = 0;
+  Object.defineProperty(globalThis.document, 'hidden', { configurable: true, get: () => true });
+  globalThis.document.dispatchEvent(new globalThis.window.Event('visibilitychange'));
+  equal(fk.screen, 'win', 'при сворачивании открылся экран победы');
+  equal(fk.save.data.levels[2]?.done, true, 'победа сохранена при сворачивании');
+  equal(fk.sound.musicOn, false, 'музыка не запущена в свёрнутой вкладке');
+});
+
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);

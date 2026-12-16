@@ -880,7 +880,7 @@
   padding: 0.3em 0.9em;
   font-size: 0.95rem;
 }
-.skin .btn .icon {
+.skin .btn:is(.btn--ghost, .btn--gold) .icon {
   color: var(--rose);
 }
 .skin .btn[disabled] .icon {
@@ -958,7 +958,7 @@
   padding: 0.25em 0.8em;
   font-size: 0.9rem;
 }
-.beach__item .btn .icon {
+.beach__item .btn:is(.btn--ghost, .btn--gold) .icon {
   color: var(--rose);
 }
 .beach__item .btn[disabled] .icon {

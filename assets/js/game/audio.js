@@ -390,7 +390,7 @@ export class Sound {
   }
 
   emitSound(name, opt) {
-    if (!this.sound || !this.ctx || !this.sfx) return;
+    if (!this.sound || !this.ctx || !this.sfx || this.sleeping) return;
     opt = opt || {};
     const now = this.ctx.currentTime;
     // два одинаковых звука в одном кадре не складываются в щелчок
@@ -706,8 +706,8 @@ export class Sound {
   /* ---------- музыка: тихая «музыкальная шкатулка» ---------- */
 
   startMusic(theme) {
-    if (theme) this.theme = theme;
-    if (!this.music || !this.ctx || this.musicOn) return;
+    if (theme) this.setTheme(theme);
+    if (!this.music || !this.ctx || this.musicOn || this.sleeping) return;
     // Каждый запуск получает отдельную шину: старые ноты не оживут при быстром повторном включении.
     try {
       this.musicRun = this.ctx.createGain();
