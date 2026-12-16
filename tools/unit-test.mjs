@@ -950,6 +950,32 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     s.wake();
     unknownThemes.delete('constructor');
   });
+  test('Sound защищён от нестроковой темы, отрицательного streak и ошибки disconnect() в stopMusic', () => {
+    const param = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} });
+    let oscCount = 0;
+    const ctx = {
+      currentTime: 1, state: 'running', sampleRate: 44100,
+      createGain: () => ({ gain: param(), connect(n) { return n; }, disconnect() {} }),
+      createBiquadFilter: () => ({ type: 'lowpass', frequency: param(), Q: param(), connect(n) { return n; }, disconnect() {} }),
+      createOscillator: () => { oscCount++; return { type: 'sine', frequency: param(), connect(n) { return n; }, disconnect() {}, start() {}, stop() {} }; },
+    };
+    const s = new Sound();
+    s.ctx = ctx; s.sfx = ctx.createGain(); s.mus = ctx.createGain(); s.musFilter = ctx.createBiquadFilter();
+    s.setTheme('living');
+    s.setTheme(null);
+    assert.equal(s.theme, 'living', 'нестроковая тема не перезаписывает this.theme');
+    assert.ok(unknownThemes.has(null), 'нестроковая тема попадает в unknownThemes');
+    unknownThemes.delete(null);
+    s.emitSound('heart', { streak: -3 });
+    assert.ok(s.combo >= 0 && Number.isInteger(s.combo), `combo=${s.combo}`);
+    assert.ok(oscCount > 0, 'heart с отрицательным streak не глушит ноту');
+    s.musicRun = {
+      gain: { cancelScheduledValues() { throw new Error('boom'); } },
+      disconnect() { throw new Error('already disconnected'); },
+    };
+    s.stopMusic();
+    assert.equal(s.musicRun, null, 'stopMusic сбрасывает musicRun даже при ошибке disconnect()');
+  });
   test('все звуки, которые зовёт игра, есть в audio.js', () => {
     const src = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
     const defined = new Set([...src.matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]));
