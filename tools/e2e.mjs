@@ -17,7 +17,7 @@ import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf } from '../assets/js/game/le
 import { CONFIG } from '../assets/js/config.js';
 import { SAVE_EPOCH } from '../assets/js/storage.js';
 
-const TOTAL = ROUNDS.length; // раундов в сюжете: 10 + 10 + 10
+const TOTAL = ROUNDS.length; // раундов в сюжете: четыре уровня по десять
 const PER = ROUNDS_PER_LEVEL; // раундов в уровне по умолчанию
 // Длину каждого уровня берём из данных: она может отличаться от константы.
 const perLevel = (levelId) => roundsOf(levelId).length;
@@ -277,8 +277,8 @@ await test('шапка: активный раздел отмечен, кошел
 await test('альбом: фото открывается, листается стрелками и закрывается по Esc', async (track) => {
   const page = track(await open('gallery.html', { w: 1280, h: 800 }));
   const total = await page.evaluate(() => document.querySelectorAll('.photo:not([hidden])').length);
-  equal(total, 30, 'сначала открыты только обычные фотографии');
-  assert((await text(page, '.page-head .lead')).startsWith('30'), 'в заголовке должно быть 30 снимков по раундам');
+  equal(total, 40, 'сначала открыты только обычные фотографии');
+  assert((await text(page, '.page-head .lead')).startsWith('40'), 'в заголовке должно быть 40 снимков по раундам');
   await page.click('.photo:nth-of-type(1)');
   await page.waitForFunction(() => document.getElementById('lightbox').open);
   equal(await text(page, '#lbCount'), `1 / ${total}`, 'счётчик');
@@ -331,25 +331,25 @@ await test('альбом: разделы, новые изображения и �
       cakesAdjacent: sections[0].querySelector('[data-full="assets/img/gallery/cake.webp"]').closest('li').nextElementSibling?.querySelector('[data-full="assets/img/gallery/cake-2.webp"]') != null,
     };
   });
-  equal(structure.headings, ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде'], 'заголовки');
-  equal(structure.counts, [11, 11, 11], 'число карточек');
-  equal(structure.bonuses, [['1', '3', 'assets/img/gallery/cake-2.webp', false], ['2', '14', 'assets/img/gallery/raincoat-side.webp', false], ['3', null, 'assets/img/gallery/bonus-angel.webp', false]], 'бонусы уровней');
-  equal(structure.bonusLabels, ['Бонус за уровень 1 · кадр раунда 3', 'Бонус за уровень 2 · воспоминание к раунду 4', 'Бонус за уровень 3'], 'номера раундов внутри уровней');
+  equal(structure.headings, ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде', 'Новогодняя Ёлка'], 'заголовки');
+  equal(structure.counts, [11, 11, 11, 11], 'число карточек');
+  equal(structure.bonuses, [['1', '3', 'assets/img/gallery/cake-2.webp', false], ['2', '14', 'assets/img/gallery/raincoat-side.webp', false], ['3', null, 'assets/img/gallery/bonus-angel.webp', false], ['4', null, 'assets/img/gallery/41-newyear-bonus.webp', true]], 'бонусы уровней; кадр 41 заперт отдельно от раундов');
+  equal(structure.bonusLabels, ['Бонус за уровень 1 · кадр раунда 3', 'Бонус за уровень 2 · воспоминание к раунду 4', 'Бонус за уровень 3', 'Бонус за уровень 4 · кадр 41'], 'подписи бонусных кадров');
   assert(structure.matches && structure.notesMatch && structure.cakesAdjacent && structure.images.every(Boolean), 'привязки и оба размера вложений');
-  for (const boundary of [11, 22]) {
+  for (const boundary of [11, 22, 33]) {
     await page.evaluate((i) => document.querySelectorAll('#album .photo')[i - 1].click(), boundary);
     await page.waitForFunction(() => document.querySelector('#lightbox').open);
-    equal(await text(page, '#lbCount'), `${boundary} / 33`, 'открытие последнего в разделе');
+    equal(await text(page, '#lbCount'), `${boundary} / 43`, 'открытие последнего в разделе');
     await page.keyboard.press('ArrowRight');
-    equal(await text(page, '#lbCount'), `${boundary + 1} / 33`, 'стрелка переходит в следующий раздел');
+    equal(await text(page, '#lbCount'), `${boundary + 1} / 43`, 'стрелка переходит в следующий раздел');
     await page.keyboard.press('ArrowLeft');
-    equal(await text(page, '#lbCount'), `${boundary} / 33`, 'стрелка возвращается в предыдущий раздел');
+    equal(await text(page, '#lbCount'), `${boundary} / 43`, 'стрелка возвращается в предыдущий раздел');
     await page.evaluate(() => {
       const d = document.querySelector('#lightbox');
       d.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 }));
       d.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 80 }));
     });
-    equal(await text(page, '#lbCount'), `${boundary + 1} / 33`, 'свайп переходит в следующий раздел');
+    equal(await text(page, '#lbCount'), `${boundary + 1} / 43`, 'свайп переходит в следующий раздел');
     await page.keyboard.press('Escape');
     await page.waitForFunction((i) => !document.querySelector('#lightbox').open && document.activeElement === document.querySelectorAll('#album .photo')[i - 1], {}, boundary);
     assert(await page.evaluate((i) => document.activeElement === document.querySelectorAll('#album .photo')[i - 1], boundary), 'фокус возвращается на исходную карточку');
@@ -375,7 +375,7 @@ await test('альбом: бонусы за финальные раунды и �
     locked: !item.querySelector('.album-bonus__locked').hidden,
     label: !item.querySelector('.album-bonus__label').hidden,
   })));
-  const statuses = (opened) => [1, 2, 3].map((id) => ({ photo: opened.includes(id), locked: !opened.includes(id), label: opened.includes(id) }));
+  const statuses = (opened) => [1, 2, 3, 4].map((id) => ({ photo: opened.includes(id), locked: !opened.includes(id), label: opened.includes(id) }));
   equal(await read(), statuses([]), 'до первого финала');
   // Отдельная вкладка записывает тот же формат, что игра; вкладка альбома не перезагружается.
   const gameTab = track(await browser.newPage());
@@ -388,7 +388,7 @@ await test('альбом: бонусы за финальные раунды и �
   }, SAVE_KEY, SAVE_EPOCH, ids);
   await update([9]);
   equal(await read(), statuses([]), 'предфинальный раунд не открывает бонус');
-  for (const [ids, expected] of [[[10], [1]], [[10, 20], [1, 2]], [[10, 20, 30], [1, 2, 3]]]) {
+  for (const [ids, expected] of [[[10], [1]], [[10, 20], [1, 2]], [[10, 20, 30], [1, 2, 3]], [[10, 20, 30, 40], [1, 2, 3, 4]]]) {
     await update(ids);
     await waitAlbum(`обновление финалов ${ids}`, (n) => [...document.querySelectorAll('.album-bonus .photo')].filter((p) => !p.hidden).length === n, expected.length);
     equal(await read(), statuses(expected), `после финалов ${ids}`);
@@ -397,7 +397,7 @@ await test('альбом: бонусы за финальные раунды и �
   }
   // Старое сохранение с финалом 3, но без предыдущих раундов, не теряет бонус.
   await update([30]);
-  await waitAlbum('старое сохранение', () => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true');
+  await waitAlbum('старое сохранение', () => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden).join(',') === 'false,false,true,false');
   equal(await read(), statuses([3]), 'засчитанные финалы старого сохранения');
   // Открывать диалог должен пользователь активной вкладки: синтетический click()
   // в фоновой вкладке не устанавливает исходный фокус и ведёт себя по-разному в Chrome.
@@ -405,7 +405,7 @@ await test('альбом: бонусы за финальные раунды и �
   await page.bringToFront();
   await page.click('[data-bonus-level="3"] .photo');
   await waitAlbum('открытие снимка', () => document.getElementById('lightbox').open);
-  equal(await text(page, '#lbCount'), '31 / 31', 'только открытые снимки в счётчике');
+  equal(await text(page, '#lbCount'), '33 / 43', 'только открытые снимки в счётчике');
   await update([]);
   await waitAlbum('закрытие снимка после сброса', () => !document.getElementById('lightbox').open && document.querySelector('[data-bonus-level="3"] .photo').hidden);
   await waitAlbum('возврат фокуса после сброса', () => document.activeElement === document.querySelector('[data-bonus-level="3"] .album-bonus__locked'));
@@ -850,7 +850,7 @@ await test('финал первого уровня: записка № 10, пе�
   equal(await text(love, '#noteCount'), `Открыто ${PER + 1} из ${CARDS}`, 'счётчик записок');
   equal(
     await love.evaluate(() => [...document.querySelectorAll('#notes .notebook')].map((b) => b.querySelectorAll('.note--locked').length)),
-    [0, perLevel(2) + 1, perLevel(3) + 1],
+    [0, perLevel(2) + 1, perLevel(3) + 1, perLevel(4) + 1],
     'первый уровень открыт весь, остальные заперты целиком'
   );
 });
@@ -937,18 +937,18 @@ await test('финал второго уровня: последняя запи�
   await waitScreen(page, 'levels');
   equal(
     await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())),
-    ['Письмо получено', 'Письмо получено', `Письмо — после раунда ${perLevel(3)}`],
+    ['Письмо получено', 'Письмо получено', `Письмо — после раунда ${perLevel(3)}`, `Письмо — после раунда ${perLevel(4)}`],
     'письма первых двух уровней получены, третьего — ещё нет'
   );
   equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__stars')].map((e) => e.textContent.trim()).length), LEVELS.length, 'у каждого уровня свой счётчик звёзд');
   await page.evaluate(() => window.__fk.go('menu'));
   equal(await page.evaluate(() => window.__fk.renderer.fest), false, 'в меню праздник заканчивается');
-  assert(!['letter', 'email', 'letter3'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
+  assert(!['letter', 'email', 'letter3', 'letter4'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
 });
 
-await test('финал третьего уровня: последняя записка, третье письмо; меню предлагает играть снова, всё открыто', async (track) => {
+await test('финал четвёртого уровня: последняя записка, четвёртое письмо; альбомный бонус 41 открывается', async (track) => {
   const levels = {};
-  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 }; // 1–27: финал третьего уровня не пройден
+  for (let i = 1; i < TOTAL; i++) levels[i] = { done: true, stars: 2, hearts: 20 }; // предыдущие раунды пройдены, но финал уровня 4 ещё закрыт
   const page = track(await game({ save: { rounds: TOTAL, levels, notes: upTo(TOTAL - 1), seenNotes: upTo(TOTAL - 1), plays: 9 } }));
   equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
   await page.click('#btnPlay');
@@ -958,23 +958,23 @@ await test('финал третьего уровня: последняя зап�
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
   await waitScreen(page, 'win');
-  equal(await text(page, '#winEyebrow'), `Уровень 3 пройден · ${roundNameOf(TOTAL)}`, 'строка над победой');
+  equal(await text(page, '#winEyebrow'), `Уровень 4 пройден · ${roundNameOf(TOTAL)}`, 'строка над победой');
   assert(await visible(page, '#winAlbumBonus'), 'в финале показано сообщение о бонусе');
   equal(await text(page, '#winAlbumBonus'), 'Бонус-фото открыто в альбоме.', 'сообщение о бонусе');
   await page.click('#btnNote');
   await waitScreen(page, 'note');
   equal(await text(page, '#noteNo'), `Записка № ${TOTAL} из ${CONFIG.notes.length}`, 'номер последней записки');
-  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/trip-promthep-thumb.webp', 'фото последней записки');
-  equal(await text(page, '#notePhoto figcaption'), 'Закат на мысе', 'подпись последней записки');
+  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/40-newyear-finale-thumb.webp', 'фото последней записки');
+  equal(await text(page, '#notePhoto figcaption'), 'Ёлка готова', 'подпись последней записки');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'note');
   await page.click('#envelope');
   await page.waitForFunction(() => !document.getElementById('letter').hidden, { timeout: 15000 });
-  equal(await page.evaluate(() => window.__fk.sound.theme), 'letter3', 'у третьего письма своя музыка');
+  equal(await page.evaluate(() => window.__fk.sound.theme), 'letter4', 'у четвёртого письма своя музыка');
   equal(await text(page, '#noteNo'), `Письмо № ${LEVELS.length} из ${LEVELS.length}`, 'подпись над письмом');
   equal(await text(page, '#noteTitle'), CONFIG.letters[LEVELS.length - 1].title, 'заголовок третьего письма');
-  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/trip-promthep-thumb.webp', 'фото третьего письма');
-  equal(await text(page, '#notePhoto figcaption'), 'Закат на мысе', 'подпись третьего письма');
+  equal(await page.$eval('#notePhoto img', (img) => img.getAttribute('src')), 'assets/img/gallery/40-newyear-finale-thumb.webp', 'фото четвёртого письма');
+  equal(await text(page, '#notePhoto figcaption'), 'Ёлка готова', 'подпись четвёртого письма');
   equal(await text(page, '#btnNoteNext'), 'В меню', 'после письма — в меню');
   await page.click('#btnNoteNext');
   await waitScreen(page, 'menu');
@@ -990,11 +990,11 @@ await test('финал третьего уровня: последняя зап�
   equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__stars')].map((e) => e.textContent.trim()).length), LEVELS.length, 'у каждого уровня свой счётчик звёзд');
   await page.evaluate(() => window.__fk.go('menu'));
   equal(await page.evaluate(() => window.__fk.renderer.fest), false, 'в меню праздник заканчивается');
-  assert(!['letter', 'email', 'letter3'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
+  assert(!['letter', 'email', 'letter3', 'letter4'].includes(await page.evaluate(() => window.__fk.sound.theme)), 'в меню возвращается обычная музыка');
   // Награда открывается по настоящей победе, без ручного редактирования сохранения.
   await page.goto(ORIGIN + BASE + 'gallery.html', { waitUntil: 'networkidle0' });
-  equal(await page.evaluate(() => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden)), [true, true, true], 'бонусы открыты после прохождения уровней');
-  equal(await page.$eval('[data-bonus-level="3"] .photo', (p) => p.dataset.full), 'assets/img/gallery/bonus-angel.webp', 'бонус третьего уровня');
+  equal(await page.evaluate(() => [...document.querySelectorAll('.album-bonus .photo')].map((p) => !p.hidden)), [true, true, true, true], 'бонусы открыты после прохождения уровней');
+  equal(await page.$eval('[data-bonus-level="4"] .photo', (p) => p.dataset.full), 'assets/img/gallery/41-newyear-bonus.webp', 'альбомный бонус кадра 41');
 });
 
 await test('общий сброс: прогресс, записанный до сброса, обнуляется один раз — в игре и на странице записок', async (track) => {
