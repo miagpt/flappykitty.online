@@ -74,7 +74,12 @@ for (const r of list) {
   const framed = () =>
     sim.hazards.some((h) => {
       const sx = h.x - sim.dist;
-      return sx > 70 && sx < renderer.viewW - 70 && Math.abs(h.y - sim.mia.y) < 240;
+      return sx > sim.miaX + 55 && sx < renderer.viewW - 55 && Math.abs(h.y - sim.mia.y) < 240;
+    });
+  const withGate = () =>
+    sim.gates.some((g) => {
+      const sx = g.x - sim.dist;
+      return sx > 60 && sx < renderer.viewW - 80;
     });
   const advance = () => {
     const wx = sim.dist + sim.miaX;
@@ -86,23 +91,28 @@ for (const r of list) {
   // проматываем к середине раунда: там уже есть ворота, обитатели и мелочи мира
   const warm = 120 * 14;
   let shot = null;
+  let fallback = null;
+  const snap = () => {
+    const savedInv = sim.inv;
+    sim.inv = 0; // на снимке Мия не должна мигать полупрозрачной
+    renderer.draw(sim, 1 / 120);
+    sim.inv = savedInv;
+    return canvas.toBuffer('image/png');
+  };
   for (let i = 0; i < warm + 120 * 40 && !shot; i++) {
+    sim.inv = Math.max(sim.inv, 0.25); // бот не должен успеть погибнуть до нужного кадра
     if (i % 15 === 0) advance();
     sim.step(1 / 120);
     sim.events.length = 0;
+    if (sim.status !== 'playing') break;
     if (i < warm) continue;
-    if (i % 3 === 0) {
-      renderer.draw(sim, 1 / 120);
-      if (framed()) shot = canvas.toBuffer('image/png');
-    }
+    if (!fallback && i >= warm + 120 && i % 6 === 0 && withGate()) fallback = snap();
+    if (i % 3 === 0 && framed()) shot = snap();
   }
-  if (!shot) {
-    renderer.draw(sim, 0.016);
-    shot = canvas.toBuffer('image/png');
-  }
+  if (!shot) shot = fallback || snap();
   const out = path.join(ROOT, 'assets/img/shots', `${r.id}-${r.theme}.webp`);
   fs.writeFileSync('/tmp/shot.png', shot);
   const { execFileSync } = await import('node:child_process');
-  execFileSync('convert', ['/tmp/shot.png', '-quality', '82', out]);
+  execFileSync('convert', ['/tmp/shot.png', '-strip', '-quality', '82', '-define', 'webp:method=6', out]);
   console.log('✓', path.relative(ROOT, out), `(${Math.round(fs.statSync(out).size / 1024)} КБ)`);
 }

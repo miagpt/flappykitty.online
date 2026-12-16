@@ -2,7 +2,7 @@
 
 import { CONFIG, setSignature, isBirthday } from '../config.js';
 import { save } from '../storage.js';
-import { LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
 import { BEACH_SLOTS, BEACH_ITEMS, beachItemsOf } from './beach.js';
 import { drawBeachWear } from './beach-layers.js';
 import { Sim } from './sim.js';
@@ -366,7 +366,13 @@ function renderLevels() {
           <span class="level__stars" aria-hidden="true">${[1, 2, 3].map((n) => `<svg class="icon${st >= n ? ' on' : ''}"><use href="#i-star"/></svg>`).join('')}</span>
         </span>`;
       $('.level__name', b).textContent = roundName(l);
-      $('.level__tag', b).textContent = can ? l.tagline : l.no === 1 ? `Пройди уровень ${l.level - 1}` : `Пройди раунд ${l.no - 1}`;
+      $('.level__tag', b).textContent = can
+        ? l.tagline
+        : l.no === 1
+          ? l.level - 1 <= OPEN_LEVELS
+            ? `Пройди финал уровня ${l.level - 1}`
+            : `Пройди уровень ${l.level - 1}`
+          : `Пройди раунд ${l.no - 1}`;
       b.addEventListener('click', () => {
         sound.play('click');
         startRound(l.id);
@@ -408,13 +414,12 @@ function worldName(theme) {
   return r ? roundName(r) : THEMES[theme].name;
 }
 
-/** Миры бесконечного режима: первый уровень — всегда, следующие — когда открыт их первый раунд
-    (чтобы не показывать миры третьего уровня заранее). */
+/** Миры бесконечного режима: только уже открытые уровни (чтобы не показывать закрытые миры 4-го уровня заранее). */
 function endlessWorlds() {
   return ROUNDS.filter((r) => r.level === 1 || DEV || save.isRoundOpen(firstRoundOf(r.level))).map((r) => r.theme);
 }
 
-/** Пляжная полка открывается вместе с третьим уровнем: до него гардероб спойлерит сюжет. */
+/** Пляжная полка открывается вместе с третьим уровнем (доступна сразу, пока 3-й уровень открыт). */
 function beachOpen() {
   return DEV || save.isRoundOpen(firstRoundOf(3));
 }

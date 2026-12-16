@@ -12,7 +12,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openPage, loadGame, wait, tap, shown, text, q, qa, stored, stop, fastForward, waitScreen } from './dom-harness.mjs';
-import { LEVELS, ROUNDS, roundsOf } from '../assets/js/game/levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, firstRoundOf, roundsOf } from '../assets/js/game/levels.js';
 import { CONFIG } from '../assets/js/config.js';
 
 const argv = process.argv.slice(2);
@@ -22,6 +22,7 @@ const filter = single ? null : argv[0];
 const results = [];
 const perLevel = (id) => roundsOf(id).length;
 const TOTAL = ROUNDS.length;
+const FIRST_LOCKED = firstRoundOf(OPEN_LEVELS + 1);
 const CARDS = CONFIG.notes.length + CONFIG.letters.length;
 const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const eyebrow = (id) => {
@@ -96,10 +97,10 @@ NAMES.push('экраны уровней: четыре уровня, письма
   );
   equal(
     qa('#levelList .tier').map((s) => s.classList.contains('is-locked')),
-    LEVELS.map((_, i) => i > 0),
-    'открыт только первый уровень'
+    LEVELS.map((l) => l.id > OPEN_LEVELS),
+    'первые три уровня открыты сразу, четвёртый закрыт'
   );
-  equal(qa('#levelList .level').filter((b) => !b.disabled).length, 1, 'открыт только первый раунд');
+  equal(qa('#levelList .level').filter((b) => !b.disabled).length, FIRST_LOCKED - 1, 'открыты все раунды первых трёх уровней');
   equal(text('#starTotal'), `0/${TOTAL * 3}`, 'счётчик звёзд');
 });
 
@@ -281,21 +282,18 @@ NAMES.push('гардероб: шесть обликов, покупка и пе�
   equal(fk.renderer.skin.id, 'hood', 'облик надет в игре');
 });
 
-NAMES.push('пляжная полка: до третьего уровня заперта и вещей не видно'); await test('пляжная полка: до третьего уровня заперта и вещей не видно', async () => {
+NAMES.push('пляжная полка: доступна сразу вместе с открытым третьим уровнем, но сохранение чистое до покупки'); await test('пляжная полка: доступна сразу вместе с открытым третьим уровнем, но сохранение чистое до покупки', async () => {
   const fk = await game({ hearts: 300, totalHearts: 300, plays: 3 });
   fk.go('wardrobe');
   await wait(60);
   assert(!q('#beach').hidden, 'полка «Пляж» есть в гардеробе');
-  assert(!q('#beachLocked').hidden, 'до третьего уровня полка заперта');
-  equal(qa('#beachList .beach__slot.is-locked').length, 4, 'четыре слота закрыты');
-  assert(
-    qa('#beachList .beach__item .btn').every((b) => b.disabled && b.textContent === 'Скоро'),
-    'вместо покупки — неактивное «Скоро»'
-  );
+  assert(q('#beachLocked').hidden, 'полка открыта сразу вместе с третьим уровнем');
+  equal(qa('#beachList .beach__slot.is-locked').length, 0, 'слоты не заперты');
+  equal(qa('#beachList .beach__item').length, 11, 'видны все одиннадцать вещей');
   const d = stored();
   assert(
     !d.beach || Object.values(d.beach).every((v) => v === null),
-    `в сохранении пустой набор, получено ${JSON.stringify(d.beach)}`
+    `до покупки в сохранении пустой набор, получено ${JSON.stringify(d.beach)}`
   );
 });
 
@@ -331,7 +329,7 @@ NAMES.push('страница записок: у нового гостя запе
   await wait(250);
   equal(text('#noteCount'), `Открыто 0 из ${CARDS}`, 'счётчик у нового гостя');
   equal(qa('.note--locked').length, CARDS, 'заперто всё');
-  equal(qa('.note--locked a').map((a) => a.getAttribute('href')), ['play.html?round=1'], 'кнопка «Пройти раунд» только у первой');
+  equal(qa('.note--locked a').map((a) => a.getAttribute('href')), upTo(FIRST_LOCKED - 1).map((id) => `play.html?round=${id}`), 'кнопка «Пройти раунд» у всех открытых раундов первых трёх уровней');
   equal(qa('#notes .notebook').length, LEVELS.length, 'четыре уровня на странице');
 });
 
@@ -377,8 +375,8 @@ NAMES.push('альбом: все фото на месте, у каждого е�
   }
 });
 
-NAMES.push('ссылка ?round=21 из записок: третий уровень закрыт — открывается меню'); await test('ссылка ?round=21 из записок: третий уровень закрыт — открывается меню', async () => {
-  const fk = await game({ hearts: 40, totalHearts: 40, plays: 5 }, '?round=21');
+NAMES.push('ссылка ?round=31: четвёртый уровень закрыт до финала третьего — открывается меню'); await test('ссылка ?round=31: четвёртый уровень закрыт до финала третьего — открывается меню', async () => {
+  const fk = await game({ hearts: 40, totalHearts: 40, plays: 5 }, `?round=${FIRST_LOCKED}`);
   equal(fk.screen, 'menu', 'закрытый раунд не стартует');
   equal(fk.roundId, 1, 'раунд остался первым');
 });
@@ -420,9 +418,9 @@ NAMES.push('в адресе ?round= главнее старого ?level='); awa
   equal(fk.roundId, 21, 'взяли ?round=');
 });
 
-NAMES.push('раунд, до которого не дошли, по ссылке не открывается'); await test('раунд, до которого не дошли, по ссылке не открывается', async () => {
-  // после двух уровней открыт только раунд 21: 22-й ждёт, пока пройдут 21-й
-  const fk = await game({ rounds: 20, levels: levelsDone(1, 20), notes: upTo(20), plays: 7 }, '?round=22');
+NAMES.push('раунд четвёртого уровня, до которого не дошли, по ссылке не открывается'); await test('раунд четвёртого уровня, до которого не дошли, по ссылке не открывается', async () => {
+  // после финала третьего уровня открыт только раунд 31: 32-й ждёт, пока пройдут 31-й
+  const fk = await game({ rounds: FIRST_LOCKED - 1, levels: { [FIRST_LOCKED - 1]: { done: true, stars: 1, hearts: 10 } }, notes: [FIRST_LOCKED - 1], plays: 1 }, `?round=${FIRST_LOCKED + 1}`);
   equal(fk.screen, 'menu', 'ссылка на закрытый раунд ведёт в меню');
   equal(fk.roundId, 1, 'раунд не подменился');
 });
@@ -589,7 +587,21 @@ NAMES.push('игра: некорректный ?round=2abc игнорирует�
   globalThis.window.dispatchEvent(new globalThis.window.StorageEvent('storage', { key: 'flappykitty.save.v1' }));
   await wait(30);
   const wallet = globalThis.document.querySelector('.screen[data-name="wardrobe"] [data-wallet], #wardrobeHearts');
-  assert(wallet && wallet.textContent.trim() === '99', `ожидался обновлённый кошелёк 99, получено ${wallet?.textContent}`);
+  equal(wallet && wallet.textContent.trim() === '99', true, `ожидался обновлённый кошелёк 99, получено ${wallet?.textContent}`);
+});
+
+NAMES.push('новый игрок сразу запускает раунд 30, а победа открывает 31-й на этом устройстве'); await test('новый игрок сразу запускает раунд 30, а победа открывает 31-й на этом устройстве', async () => {
+  const fk = await game({}, `?round=${FIRST_LOCKED - 1}`, 'intro');
+  equal(fk.roundId, FIRST_LOCKED - 1, 'финал 3-го уровня доступен без прохождения 1..29');
+  fk.beginPlay();
+  fk.sim.flap();
+  fk.sim.status = 'won';
+  fk.showWin();
+  await waitScreen(fk, 'win');
+  fk.go('levels');
+  await wait(40);
+  equal(q(`#levelList .level[data-round="${FIRST_LOCKED}"]`).disabled, false, 'первый раунд 4-го уровня открылся');
+  equal(q(`#levelList .level[data-round="${FIRST_LOCKED + 1}"]`).disabled, true, 'второй раунд 4-го уровня ещё закрыт');
 });
 
 /* ---------- итог ---------- */

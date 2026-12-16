@@ -13,12 +13,13 @@
 
 import { readFileSync } from 'node:fs';
 import { createServer } from './serve.mjs';
-import { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf } from '../assets/js/game/levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, ROUNDS_PER_LEVEL, firstRoundOf, roundsOf } from '../assets/js/game/levels.js';
 import { CONFIG } from '../assets/js/config.js';
 import { SAVE_EPOCH } from '../assets/js/storage.js';
 
 const TOTAL = ROUNDS.length; // раундов в сюжете: четыре уровня по десять
 const PER = ROUNDS_PER_LEVEL; // раундов в уровне по умолчанию
+const FIRST_LOCKED = firstRoundOf(OPEN_LEVELS + 1); // первый раунд закрытого 4-го уровня
 // Длину каждого уровня берём из данных: она может отличаться от константы.
 const perLevel = (levelId) => roundsOf(levelId).length;
 const LEVEL_COUNTS = LEVELS.map((l) => perLevel(l.id));
@@ -416,7 +417,7 @@ await test('записки: закрыты до прохождения, откр
   const fresh = track(await open('love.html'));
   equal(await fresh.evaluate(() => document.querySelectorAll('.note--locked').length), CARDS, 'у нового гостя заперто всё');
   equal(await text(fresh, '#noteCount'), `Открыто 0 из ${CARDS}`, 'счётчик');
-  equal(await fresh.evaluate(() => [...document.querySelectorAll('.note--locked a')].map((a) => a.getAttribute('href'))), ['play.html?round=1'], 'кнопка «Пройти раунд» только у первой');
+  equal(await fresh.evaluate(() => [...document.querySelectorAll('.note--locked a')].map((a) => a.getAttribute('href'))), upTo(FIRST_LOCKED - 1).map((id) => `play.html?round=${id}`), 'кнопка «Пройти раунд» у всех открытых раундов первых трёх уровней');
   assert(!(await fresh.evaluate(() => document.body.textContent.includes('Люблю'))), 'текст письма не должен попадать на страницу раньше времени');
 
   const some = track(await open('love.html', { save: { notes: [1, 2], levels: { 1: { done: true, stars: 3 }, 2: { done: true, stars: 1 } }, plays: 2 } }));
@@ -734,9 +735,9 @@ await test('повторная победа: записку можно проп�
   const page = track(await game({ save: { levels: { 1: { done: true, stars: 3, hearts: 30 } }, notes: [1], seenNotes: [1], hearts: 10, totalHearts: 10, plays: 1 } }));
   await page.click('#btnLevels');
   await waitScreen(page, 'levels');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level')].map((b) => b.disabled)), upTo(TOTAL).map((id) => id > 2), 'какие раунды открыты');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level')].map((b) => b.disabled)), upTo(TOTAL).map((id) => id >= FIRST_LOCKED), 'какие раунды открыты');
   equal(await text(page, '#starTotal'), `3/${TOTAL * 3}`, 'счётчик звёзд');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => [s.querySelector('.tier__no').textContent, s.querySelectorAll('.level').length, s.classList.contains('is-locked')])), LEVELS.map((l, i) => [`Уровень ${l.id}`, perLevel(l.id), i > 0]), 'на экране все уровни, следующий закрыт');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => [s.querySelector('.tier__no').textContent, s.querySelectorAll('.level').length, s.classList.contains('is-locked')])), LEVELS.map((l) => [`Уровень ${l.id}`, perLevel(l.id), l.id > OPEN_LEVELS]), 'на экране все уровни, первые три открыты, четвёртый закрыт');
   await page.click('#levelList .level[data-round="1"]');
   await waitScreen(page, 'intro');
   await page.click('#btnGo');
@@ -810,7 +811,7 @@ await test('финал первого уровня: записка № 10, пе�
   equal(await text(page, '#btnPlayLabel'), `Уровень 1 · раунд ${PER}`, 'главная кнопка');
   await page.click('#btnLevels');
   await waitScreen(page, 'levels');
-  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => s.classList.contains('is-locked'))), LEVELS.map((_, i) => i > 0), 'следующие уровни закрыты, пока не пройден последний раунд предыдущего');
+  equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier')].map((s) => s.classList.contains('is-locked'))), LEVELS.map((l) => l.id > OPEN_LEVELS), 'первые три уровня открыты сразу, четвёртый закрыт до финала третьего');
   equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .tier__letter')].map((e) => e.textContent.trim())), LEVEL_COUNTS.map((n) => `Письмо — после раунда ${n}`), 'плашки писем');
   equal(await page.evaluate(() => [...document.querySelectorAll('#levelList .level__art > span')].map((e) => e.textContent).join(' ')), LEVEL_COUNTS.flatMap((n) => upTo(n)).join(' '), 'раунды в каждом уровне нумеруются с единицы');
   await page.click(`#levelList .level[data-round="${PER}"]`);
@@ -953,7 +954,7 @@ await test('финал четвёртого уровня: последняя з�
   equal(await text(page, '#btnPlayLabel'), roundLabel(TOTAL), 'главная кнопка');
   await page.click('#btnPlay');
   await waitScreen(page, 'intro');
-  equal(await text(page, '#introName'), roundNameOf(TOTAL), 'название последнего раунда третьего уровня');
+  equal(await text(page, '#introName'), roundNameOf(TOTAL), 'название последнего раунда четвёртого уровня');
   equal(await text(page, '#introEyebrow'), eyebrowOf(TOTAL), 'строка над названием');
   await page.click('#btnGo');
   equal((await fastForward(page, 'win')).status, 'won', 'финальный раунд пройден');
@@ -1010,7 +1011,7 @@ await test('общий сброс: прогресс, записанный до �
   await page.click('#btnLevels');
   await waitScreen(page, 'levels');
   const cards = await page.evaluate(() => [...document.querySelectorAll('#levelList .level')].map((c) => `${c.disabled ? 'закрыт' : 'открыт'}:${c.querySelectorAll('.level__stars .on').length}`));
-  equal(cards, ['открыт:0', ...Array(TOTAL - 1).fill('закрыт:0')], 'открыт только первый раунд');
+  equal(cards, [...Array(FIRST_LOCKED - 1).fill('открыт:0'), ...Array(TOTAL - (FIRST_LOCKED - 1)).fill('закрыт:0')], 'открыты все раунды первых трёх уровней, четвёртый закрыт');
   equal(await text(page, '#starTotal'), `0/${TOTAL * 3}`, 'звёзд нет');
 
   // сброс разовый: то, что пройдено после него, переживает перезагрузку
@@ -1186,17 +1187,17 @@ await test('бесконечный режим: одна жизнь, счёт, р
   assert(await visible(page, '#btnPause'), 'кнопка паузы на месте');
   const paused = await page.evaluate(() => document.getElementById('btnPause').getBoundingClientRect().right);
   assert(paused > 330, 'кнопка паузы должна остаться у правого края');
-  // пока второй уровень закрыт, его миры в бесконечном режиме не показываются; первый мир — всегда гостиная
-  const first = roundsOf(1).map((r) => r.theme);
+  // пока четвёртый уровень закрыт, в бесконечном режиме — миры открытых уровней (1–3); первый мир — всегда гостиная
+  const openWorlds = ROUNDS.filter((r) => r.level <= OPEN_LEVELS).map((r) => r.theme);
   const worlds = await page.evaluate(() => window.__fk.sim.worlds);
   equal(worlds[0], 'living', 'забег начинается в гостиной');
-  equal([...worlds].sort(), [...first].sort(), 'в забеге — только миры первого уровня');
-  // поворот телефона до первого взмаха пересоздаёт забег — закрытые миры второго уровня не должны в него попасть
+  equal([...worlds].sort(), [...openWorlds].sort(), 'в забеге — только миры открытых уровней');
+  // поворот телефона до первого взмаха пересоздаёт забег — закрытые миры четвёртого уровня не должны в него попасть
   await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
   await page.waitForFunction(() => window.__fk.sim.viewW > 500);
   const turned = await page.evaluate(() => ({ mode: window.__fk.sim.mode, worlds: window.__fk.sim.worlds }));
   equal(turned.mode, 'endless', 'после поворота режим тот же');
-  equal([...turned.worlds].sort(), [...first].sort(), 'после поворота — те же миры первого уровня');
+  equal([...turned.worlds].sort(), [...openWorlds].sort(), 'после поворота — те же миры открытых уровней');
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   await page.waitForFunction(() => window.__fk.sim.viewW < 500);
   const run = await page.evaluate(() => {
@@ -1248,28 +1249,24 @@ await test('гардероб: покупка, переодевание, нехв
   equal((await stored(page)).skins, ['super', 'hood'], 'покупка пережила перезагрузку');
 });
 
-await test('пляжная полка: закрыта до третьего уровня, потом покупка, надевание и снятие', async (track) => {
-  // до третьего уровня полки нет: гардероб не должен спойлерить Пхукет
-  const closed = track(await game({ save: { hearts: 200, totalHearts: 200, plays: 3 } }));
-  await closed.click('#btnWardrobe');
-  await waitScreen(closed, 'wardrobe');
-  equal(await closed.evaluate(() => document.getElementById('beach').hidden), false, 'полка «Пляж» видна в гардеробе');
-  equal(await closed.evaluate(() => document.getElementById('beachLocked').hidden), false, 'до третьего уровня полка заперта');
-  // в querySelectorAll попадают и строки, скрытые через display:none, поэтому проверяем видимость сами
-  const closedVisible = await closed.evaluate(
+await test('пляжная полка: доступна сразу вместе с третьим уровнем, покупка, надевание и снятие', async (track) => {
+  // третий уровень открыт сразу — полка видна и доступна, но до покупки сохранение без пляжных полей
+  const fresh = track(await game({ save: { hearts: 200, totalHearts: 200, plays: 3 } }));
+  await fresh.click('#btnWardrobe');
+  await waitScreen(fresh, 'wardrobe');
+  equal(await fresh.evaluate(() => document.getElementById('beach').hidden), false, 'полка «Пляж» видна в гардеробе');
+  equal(await fresh.evaluate(() => document.getElementById('beachLocked').hidden), true, 'полка открыта сразу вместе с третьим уровнем');
+  const freshVisible = await fresh.evaluate(
     () => [...document.querySelectorAll('#beachList .beach__item')].filter((li) => li.getClientRects().length > 0).length
   );
-  equal(closedVisible, 0, 'пока полка заперта, вещей не видно');
-  const closedButtons = await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__item .btn')].map((b) => `${b.textContent.trim()}${b.disabled ? '*' : ''}`));
-  equal(new Set(closedButtons), new Set(['Скоро*']), 'вместо покупки — неактивное «Скоро»');
-  equal(await closed.evaluate(() => [...document.querySelectorAll('#beachList .beach__slot h4')].map((h) => h.textContent)), ['Купальник', 'Панамка', 'Очки', 'Аксессуар'], 'четыре полки');
-  // до третьего уровня игра не трогает пляжные поля: их просто нет (и это нормально)
-  const closedSave = await stored(closed);
+  equal(freshVisible, 11, 'все одиннадцать вещей видны');
+  equal(await fresh.evaluate(() => [...document.querySelectorAll('#beachList .beach__slot h4')].map((h) => h.textContent)), ['Купальник', 'Панамка', 'Очки', 'Аксессуар'], 'четыре полки');
+  const freshSave = await stored(fresh);
   assert(
-    !closedSave.beach && !closedSave.beachItems,
-    `до третьего уровня пляжных полей в сохранении нет: ${JSON.stringify([closedSave.beach, closedSave.beachItems])}`
+    !freshSave.beach && !freshSave.beachItems,
+    `до покупки пляжных полей в сохранении нет: ${JSON.stringify([freshSave.beach, freshSave.beachItems])}`
   );
-  await closed.close();
+  await fresh.close();
 
   // третий уровень открыт (первый раунд доступен): покупаем купальник и панамку
   const levels = {};
@@ -1329,9 +1326,13 @@ await test('звук: кнопка в меню выключает всё, нас
 });
 
 await test('адреса: ?round=N (и старое ?level=N), ?dev=1, ?reset=1', async (track) => {
-  const locked = track(await game({}, '?round=4'));
-  equal(await screen(locked), 'menu', 'закрытый раунд по ссылке не открывается');
+  const locked = track(await game({}, `?round=${FIRST_LOCKED}`));
+  equal(await screen(locked), 'menu', 'закрытый раунд 4-го уровня по ссылке не открывается');
   await locked.close(); // каждая открытая вкладка рисует игру — лишние закрываем сразу
+
+  const openFree = track(await game({ expect: 'intro' }, `?round=${FIRST_LOCKED - 1}`));
+  equal(await text(openFree, '#introName'), roundNameOf(FIRST_LOCKED - 1), 'последний раунд 3-го уровня открыт сразу без прохождения');
+  await openFree.close();
 
   const open2 = track(await game({ save: { levels: { 1: { done: true, stars: 1, hearts: 3 } }, notes: [1], plays: 1 }, expect: 'intro' }, '?round=2'));
   equal(await text(open2, '#introName'), 'Кухня', 'открытый раунд по ссылке');
@@ -1342,9 +1343,9 @@ await test('адреса: ?round=N (и старое ?level=N), ?dev=1, ?reset=1'
   equal(await text(legacy, '#introName'), 'Кухня', 'старый адрес ?level=2');
   await legacy.close();
 
-  const dev = track(await game({ expect: 'intro' }, '?dev=1&round=15'));
-  equal(await text(dev, '#introName'), 'Двор', '?dev=1 открывает любой раунд');
-  equal(await text(dev, '#introEyebrow'), eyebrowOf(15), 'раунд 15 — это пятый раунд второго уровня');
+  const dev = track(await game({ expect: 'intro' }, '?dev=1&round=35'));
+  equal(await text(dev, '#introName'), roundNameOf(35), '?dev=1 открывает закрытый раунд 4-го уровня');
+  equal(await text(dev, '#introEyebrow'), eyebrowOf(35), 'раунд 35 — это пятый раунд четвёртого уровня');
   await dev.close();
 
   const reset = track(await game({ save: { hearts: 77, totalHearts: 77, levels: { 1: { done: true, stars: 3, hearts: 9 } }, notes: [1], plays: 4 } }, '?reset=1'));

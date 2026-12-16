@@ -13,7 +13,9 @@ export const SAVE_EPOCH = 1;
 /* Пляжный гардероб (вторая полка одежды). Формат сохранения только расширяется:
    у старых записей поля `beach` нет, и оно появляется пустым. */
 import { cleanBeach, EMPTY_BEACH, beachItem as beachItemById } from './game/beach.js';
-import { SKINS } from './game/levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, SKINS, firstRoundOf } from './game/levels.js';
+
+const FIRST_LOCKED_ROUND = LEVELS.some((lv) => lv.id > OPEN_LEVELS) ? firstRoundOf(OPEN_LEVELS + 1) : ROUNDS.length + 1;
 
 const DEFAULTS = {
   v: 1,
@@ -22,7 +24,7 @@ const DEFAULTS = {
   hearts: 0, // «кошелёк» сердечек — общая валюта вселенной
   totalHearts: 0, // сколько собрано за всё время
   best: 0, // рекорд бесконечного режима
-  levels: {}, // { [номер раунда 1–20]: { stars, hearts, done } } — имя поля старое, менять его нельзя: это сохранения игроков
+  levels: {}, // { [номер раунда]: { stars, hearts, done } } — имя поля старое, менять его нельзя: это сохранения игроков
   notes: [], // id открытых записок (номер раунда)
   seenNotes: [], // прочитанные записки
   skins: ['super'],
@@ -192,9 +194,12 @@ export const save = {
     return first;
   },
   isRoundOpen(id) {
-    if (id <= 1) return true;
+    // Все раунды первых OPEN_LEVELS уровней открыты сразу для всех.
+    // Закрыты только раунды четвёртого (и последующих) уровней — до первого прохождения предыдущего.
+    if (!Number.isInteger(id) || id < 1) return false;
+    if (id < FIRST_LOCKED_ROUND) return true;
     const levels = read().levels;
-    // уже пройденный раунд открыт всегда: у старых игроков финал пройден, а раунды перед ним — ещё нет
+    // Уже пройденный раунд остаётся открытым всегда на этом устройстве.
     if (levels[id] && levels[id].done) return true;
     const prev = levels[id - 1];
     return !!(prev && prev.done);
