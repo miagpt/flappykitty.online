@@ -940,7 +940,7 @@ function showWin() {
 function letterTheme(id) {
   const r = ROUNDS[id - 1];
   // имена тем — из audio.js (ROOTS/STYLE), а не выдуманные: у каждого письма своя мелодия
-  const byLevel = ['letter', 'email', 'letter3'];
+  const byLevel = ['letter', 'email', 'letter3', 'letter4'];
   return (r && byLevel[r.level - 1]) || 'letter';
 }
 

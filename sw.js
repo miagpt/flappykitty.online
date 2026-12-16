@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-14'; // бонусы альбома
+const VERSION = 'fk-15'; // четвёртый уровень и новогодние кадры
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -34,6 +34,7 @@ const CORE = [
   'assets/js/game/render.js',
   'assets/js/game/audio.js',
   'assets/js/game/themes.js',
+  'assets/js/game/newyear-obstacles.js',
   'assets/js/game/themes-phuket.js',
   'assets/js/game/beach.js',
   'assets/js/game/beach-layers.js',
@@ -90,6 +91,18 @@ const CORE = [
   'assets/img/gallery/trip-tuk-tuk-thumb.webp',
   'assets/img/gallery/trip-buddha-thumb.webp',
   'assets/img/gallery/trip-promthep-thumb.webp',
+  // новогодний уровень — выбранные кадры раундов 31–40
+  'assets/img/gallery/31-newyear-bags-thumb.webp',
+  'assets/img/gallery/32-newyear-treebox-thumb.webp',
+  'assets/img/gallery/33-newyear-ornaments-thumb.webp',
+  'assets/img/gallery/34-newyear-snow-thumb.webp',
+  'assets/img/gallery/35-newyear-lights-thumb.webp',
+  'assets/img/gallery/36-newyear-gifts-thumb.webp',
+  'assets/img/gallery/37-newyear-plush-thumb.webp',
+  'assets/img/gallery/38-newyear-candy-thumb.webp',
+  'assets/img/gallery/39-newyear-branch-thumb.webp',
+  'assets/img/gallery/40-newyear-finale-thumb.webp',
+  'assets/img/gallery/41-newyear-bonus-thumb.webp',
 ];
 
 self.addEventListener('install', (event) => {

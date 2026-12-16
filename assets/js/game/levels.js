@@ -1,10 +1,9 @@
 /* Уровни, раунды и облики Мии.
 
-   Уровень — это несколько раундов (поле rounds в LEVELS). Во всех трёх уровнях их по десять:
-   30 раундов, 30 записок и 3 письма. Сколько всего раундов в игре, решает сумма по уровням.
+   Уровень — это несколько раундов (поле rounds в LEVELS). В уровнях по десять раундов: всего 40 раундов, 40 записок и 4 письма. Сколько всего раундов в игре, решает сумма по уровням.
    После каждого раунда Мия оставляет записку, после последнего раунда уровня приходит ещё и письмо.
 
-   ROUNDS — все раунды подряд, id от 1 до 30: первые десять — первый уровень, вторые — второй, третьи — третий.
+   ROUNDS — все раунды подряд, id от 1 до 40: по десять раундов на каждый из четырёх уровней.
    Чтобы поменять раунд — правь объект в ROUNDS; мир раунда (theme) рисуется в themes.js.
    Последний раунд уровня помечен finale: после него — письмо.
    Опасности (hazards): drop — капли из кранов, balloon — шарики с сердечками, cucumber — огурцы,
@@ -23,7 +22,7 @@ export const WORLD = {
   GATE_W: 78,
 };
 
-/** Сколько раундов в уровне по умолчанию — во всех трёх уровнях по десять. */
+/** Сколько раундов в уровне по умолчанию — десять. */
 export const ROUNDS_PER_LEVEL = 10;
 
 /** Уровни. Раунды уровня — это ROUNDS с тем же level (см. roundsOf); сколько их — поле rounds. */
@@ -36,6 +35,7 @@ export const LEVELS = [
     about: 'Десять раундов через море, пляжи и фестиваль',
     rounds: 10, // сюжет третьего уровня: docs/PHUKET.md
   },
+  { id: 4, name: 'Новогодняя Ёлка', about: 'Новогодние приготовления вместе с Мией', rounds: 10 },
 ];
 
 export const ROUNDS = [
@@ -537,6 +537,19 @@ export const ROUNDS = [
     powerups: ['shield', 'magnet', 'catnip'],
     finale: true, // последний раунд третьего уровня: после него — третье письмо
   },
+  /* ---------- Уровень 4. Новогодняя Ёлка ---------- */
+
+  { id: 31, theme: 'newyear-bags', name: 'Пакеты с покупками', tagline: 'Новогоднее приключение', story: 'Пакеты шуршат, хвоя мелькает — Мия летит проверять покупки.', tip: 'Распускающиеся упаковочные ленты тянутся навстречу.', gates: 16, speed: 190, gap: 212, spacing: 306, move: 18, hazards: ['bun'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 32, theme: 'newyear-treebox', name: 'Ёлка приехала', tagline: 'Новогоднее приключение', story: 'Ёлка приехала в коробке, а инструкция, кажется, потерялась.', tip: 'Из коробок открываются клапаны — обходи их сверху или снизу.', gates: 17, speed: 192, gap: 212, spacing: 306, move: 18, hazards: ['soldier'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 33, theme: 'newyear-ornaments', name: 'Коробка украшений', tagline: 'Новогоднее приключение', story: 'Мия следит, чтобы каждый шар блестел как следует.', tip: 'Ёлочные шары качаются на нитях. Лови момент и пролетай между ними.', gates: 18, speed: 194, gap: 212, spacing: 306, move: 18, hazards: ['balloon'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 34, theme: 'newyear-snow', name: 'Снегурочка на дежурстве', tagline: 'Новогоднее приключение', story: 'Голубой наряд к лицу, крылья — к делу: пора всё проверить.', tip: 'Снежные вихри меняют траекторию. Не спеши с взмахами.', gates: 19, speed: 196, gap: 212, spacing: 306, move: 18, hazards: ['wind'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 35, theme: 'newyear-lights', name: 'Огоньки', tagline: 'Новогоднее приключение', story: 'Вечером зажглись огоньки. Мия считает их на лету.', tip: 'Между огоньками вспыхивают световые барьеры — ищи безопасный промежуток.', gates: 20, speed: 198, gap: 212, spacing: 306, move: 18, hazards: ['lightning'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 36, theme: 'newyear-gifts', name: 'Дед Мороз Мия', tagline: 'Новогоднее приключение', story: 'Мия сменила образ и проверяет подарки носом.', tip: 'Падающие подарки отмечают тенью место приземления.', gates: 21, speed: 200, gap: 212, spacing: 306, move: 18, hazards: ['dust'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 37, theme: 'newyear-plush', name: 'Плюшевый привал', tagline: 'Новогоднее приключение', story: 'Плюшевые помощники дежурят, а Мия ненадолго отдыхает.', tip: 'Пружинящие плюшевые игрушки подпрыгивают на пути.', gates: 22, speed: 202, gap: 212, spacing: 306, move: 18, hazards: ['frog'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 38, theme: 'newyear-candy', name: 'Красная смена', tagline: 'Новогоднее приключение', story: 'В красном костюме даже потягивание выглядит убедительно.', tip: 'Карамельные вертушки вращаются и перекрывают разные высоты.', gates: 23, speed: 204, gap: 212, spacing: 306, move: 18, hazards: ['bat'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 39, theme: 'newyear-branch', name: 'Последняя веточка', tagline: 'Новогоднее приключение', story: 'Последняя веточка должна добраться до ёлки целой.', tip: 'Хвойные ветви сметают путь — пролетай в просвете.', gates: 24, speed: 206, gap: 212, spacing: 306, move: 18, hazards: ['ember'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 40, theme: 'newyear-finale', name: 'Ёлка готова', tagline: 'Новогоднее приключение', story: 'Праздник начинается: огоньки зажглись, подарки проверены.', tip: 'От звезды расходится световая волна. Пролетай через безопасный промежуток.', gates: 45, speed: 208, gap: 212, spacing: 306, move: 18, hazards: ['firework'], powerups: ['shield', 'magnet', 'catnip'], finale: true },
+
 ];
 
 // У каждого раунда: level — номер уровня, no — номер раунда внутри уровня (с единицы).
@@ -592,6 +605,9 @@ const ENDLESS_HAZARD = {
   bakery: 'bun', toybox: 'soldier', fireplace: 'ember', storm: 'lightning', dawn: 'cucumber',
   airport: 'wind', typhoon: 'lightning', runway: 'plane', patong: 'drone', longtail: 'monkey',
   karon: 'crab', oldtown: 'firecracker', nightmarket: 'scooter', bigbuddha: 'swirl', promthep: 'firework',
+  'newyear-bags': 'bun', 'newyear-treebox': 'soldier', 'newyear-ornaments': 'balloon',
+  'newyear-snow': 'wind', 'newyear-lights': 'lightning', 'newyear-gifts': 'dust',
+  'newyear-plush': 'frog', 'newyear-candy': 'bat', 'newyear-branch': 'ember', 'newyear-finale': 'firework',
 };
 
 /** Параметры бесконечного режима: сложность растёт с каждыми воротами. */

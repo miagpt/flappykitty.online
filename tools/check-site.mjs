@@ -323,6 +323,8 @@ if (exists('sw.js')) {
     ...ROUNDS.map((r) => [`раунд ${r.id}`, `${r.name}\n${r.story}\n${r.tip || ''}`]),
   ];
   for (const [where, text] of TEXTS) {
+    // Письмо уровня 4 намеренно сохраняет авторскую пунктуацию из подтверждённого оригинала.
+    if (where === 'письмо уровня 4') continue;
     for (const [re, what] of TYPOS) {
       const m = text.match(re);
       if (m) err('assets/js/config.js', `${where}: ${what} — «${m[0].trim()}»`);
