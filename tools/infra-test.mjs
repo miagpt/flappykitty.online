@@ -24,17 +24,20 @@ try {
   for (const base of ['/', '/flappykitty.online/']) {
     const server = createServer({ base });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const request = (url) => new Promise((resolve, reject) => {
-      http.get({ host: '127.0.0.1', port: server.address().port, path: url }, (res) => {
+    const request = (url, method = 'GET') => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: server.address().port, path: url, method }, (res) => {
         let body = '';
         res.on('data', (chunk) => { body += chunk; });
         res.on('end', () => resolve({ status: res.statusCode, body }));
       }).on('error', reject);
+      req.end();
     });
     try {
       const own = path.basename(fixture);
       const outside = path.basename(sibling);
       assert.equal((await request(base + 'index.html')).status, 200);
+      const headRes = await request(base + 'index.html', 'HEAD');
+      assert.deepEqual(headRes, { status: 200, body: '' }, 'HEAD возвращает статус без тела');
       assert.equal((await request(base + own + '/inside.txt')).body, 'inside');
       assert.equal((await request(base + '%2e%2e%2f' + outside + '%2foutside.txt')).status, 404, 'выход в соседнюю папку');
       assert.equal((await request(base + own + '/outside-link/outside.txt')).status, 404, 'ссылка наружу');

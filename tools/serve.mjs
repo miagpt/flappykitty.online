@@ -41,39 +41,41 @@ export function createServer({ base = '/' } = {}) {
   if (!base.startsWith('/')) base = '/' + base;
   if (!base.endsWith('/')) base += '/';
 
-  const send = (res, status, file) => {
+  const send = (res, status, file, head = false) => {
     res.writeHead(status, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    if (head) return res.end();
     const stream = fs.createReadStream(file);
     stream.on('error', () => res.destroy());
     stream.pipe(res);
   };
-  const notFound = (res) => send(res, 404, path.join(ROOT, '404.html'));
+  const notFound = (res, head = false) => send(res, 404, path.join(ROOT, '404.html'), head);
 
   return http.createServer((req, res) => {
+    const head = req.method === 'HEAD';
     let pathname;
     try {
       pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     } catch (e) {
-      res.writeHead(400).end('Bad request');
+      res.writeHead(400).end(head ? '' : 'Bad request');
       return;
     }
     if (pathname + '/' === base) {
       res.writeHead(301, { Location: base }).end();
       return;
     }
-    if (!pathname.startsWith(base)) return notFound(res);
-    if (pathname.includes('\0')) return notFound(res);
+    if (!pathname.startsWith(base)) return notFound(res, head);
+    if (pathname.includes('\0')) return notFound(res, head);
     const file = path.resolve(ROOT, pathname.slice(base.length));
     // Проверяем и путь из запроса, и настоящий путь после раскрытия символических ссылок.
     const serve = (target, allowDirectory = true) => {
-      if (!allowed(target)) return notFound(res);
+      if (!allowed(target)) return notFound(res, head);
       fs.realpath(target, (error, real) => {
-        if (error || !allowed(real)) return notFound(res);
+        if (error || !allowed(real)) return notFound(res, head);
         fs.stat(real, (err, stat) => {
-          if (err) return notFound(res);
-          if (stat.isDirectory()) return allowDirectory ? serve(path.join(real, 'index.html'), false) : notFound(res);
-          if (!stat.isFile()) return notFound(res);
-          send(res, 200, real);
+          if (err) return notFound(res, head);
+          if (stat.isDirectory()) return allowDirectory ? serve(path.join(real, 'index.html'), false) : notFound(res, head);
+          if (!stat.isFile()) return notFound(res, head);
+          send(res, 200, real, head);
         });
       });
     };

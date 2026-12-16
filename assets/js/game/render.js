@@ -2518,6 +2518,7 @@ function wing(ctx, x, y, s, angle, color) {
 /** Делает из фото-вырезки «наклейку» с белой обводкой — так Мию хорошо видно на любом фоне. */
 
 function makeSticker(img, worldW) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return null;
   const px = Math.ceil(worldW * 3);
   const ratio = img.naturalHeight / img.naturalWidth;
   const h = Math.ceil(px * ratio);

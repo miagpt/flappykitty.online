@@ -853,6 +853,88 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     s.setTheme('letter4'); // музыка четвёртого письма
     assert.deepEqual([...unknownThemes], [], `незнакомые темы музыки: ${[...unknownThemes].join(', ')}`);
   });
+  test('сердечки и серии попадают в гамму аккордов во всех темах (включая минорные)', () => {
+    const audioSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
+    const roots = Function(`return (${audioSrc.match(/const ROOTS = (\{[\s\S]*?\});/)[1]});`)();
+    const style = Function(`return (${audioSrc.match(/const STYLE = (\{[\s\S]*?\});/)[1]});`)();
+    const played = [];
+    const param = () => ({ value: 0, setValueAtTime(v) { return v; }, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} });
+    const ctx = {
+      currentTime: 0, sampleRate: 44100, state: 'running',
+      createOscillator() {
+        const freq = {
+          setValueAtTime(v) { played.push(v); },
+          exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {},
+        };
+        return { type: 'sine', frequency: freq, connect(n) { return n; }, disconnect() {}, start() {}, stop() {} };
+      },
+      createGain: () => ({ gain: param(), connect(n) { return n; }, disconnect() {} }),
+      createBiquadFilter: () => ({ type: 'lowpass', frequency: param(), Q: param(), connect(n) { return n; }, disconnect() {} }),
+      createBuffer: (ch, len) => ({ duration: len / 44100, getChannelData: () => new Float32Array(len) }),
+      createBufferSource: () => ({ buffer: null, loop: false, connect(n) { return n; }, disconnect() {}, start() {}, stop() {} }),
+    };
+    const s = new Sound();
+    s.ctx = ctx; s.sfx = ctx.createGain(); s.mus = ctx.createGain();
+    for (const [theme, root] of Object.entries(roots)) {
+      const minor = !!(style[theme] && style[theme].minor);
+      // PROG.major и PROG.minor (параллельный минор от root - 3) делят одну диатоническую гамму.
+      const allowed = new Set([0, 2, 4, 5, 7, 9, 11].map((x) => ((root + x) % 12 + 12) % 12));
+      const tonic = ((root - (minor ? 3 : 0)) % 12 + 12) % 12;
+      s.setTheme(theme);
+      for (let streak = 1; streak <= 10; streak++) {
+        played.length = 0;
+        s.emitSound('heart', { streak });
+        assert.ok(played.length >= 1, `${theme}: heart streak=${streak} не сыграл ноту`);
+        const firstMidi = Math.round(69 + 12 * Math.log2(played[0] / 440));
+        if (streak === 1) assert.equal(firstMidi % 12, tonic, `${theme}: первая нота должна быть тоникой`);
+        for (const hz of played) {
+          const pc = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12;
+          assert.ok(allowed.has(pc), `${theme} (minor=${minor}) heart streak=${streak}: нота ${hz.toFixed(1)} Гц мимо гаммы`);
+        }
+      }
+      played.length = 0;
+      s.lastPlayed.delete('streak');
+      s.emitSound('streak', {});
+      for (const hz of played) {
+        const pc = ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12;
+        assert.ok(allowed.has(pc), `${theme} (minor=${minor}) streak: нота ${hz.toFixed(1)} Гц мимо гаммы`);
+      }
+    }
+  });
+  test('Sound устойчив к NaN/Infinity и отклоняет ключи прототипа в setTheme', () => {
+    const checkFinite = (v) => assert.ok(Number.isFinite(v), `ожидалось конечное число, получено ${v}`);
+    const param = () => ({
+      value: 0,
+      setValueAtTime: (v, t) => { checkFinite(v); checkFinite(t); },
+      exponentialRampToValueAtTime: (v, t) => { checkFinite(v); checkFinite(t); assert.ok(v > 0); },
+      linearRampToValueAtTime: (v, t) => { checkFinite(v); checkFinite(t); },
+      cancelScheduledValues: (t) => checkFinite(t),
+      setTargetAtTime: (v, t, c) => { checkFinite(v); checkFinite(t); checkFinite(c); },
+    });
+    const ctx = {
+      currentTime: 0, sampleRate: 44100, state: 'running',
+      createOscillator: () => ({ type: 'sine', frequency: param(), connect(n) { return n; }, disconnect() {}, start: checkFinite, stop: checkFinite }),
+      createGain: () => ({ gain: param(), connect(n) { return n; }, disconnect() {} }),
+      createBiquadFilter: () => ({ type: 'lowpass', frequency: param(), Q: param(), connect(n) { return n; }, disconnect() {} }),
+      createBuffer: (ch, len) => ({ duration: len / 44100, getChannelData: () => new Float32Array(len) }),
+      createBufferSource: () => ({ buffer: null, loop: false, connect(n) { return n; }, disconnect() {}, start: checkFinite, stop: checkFinite }),
+    };
+    const s = new Sound();
+    s.ctx = ctx; s.sfx = ctx.createGain(); s.mus = ctx.createGain(); s.musFilter = ctx.createBiquadFilter();
+    s.tone(440, 0.2, { delay: NaN, vol: NaN, attack: NaN, cutoff: NaN, to: Infinity, wet: NaN });
+    s.tone(NaN, 0.2);
+    s.tone(440, NaN);
+    s.noise(0.2, { delay: Infinity, vol: NaN, freq: NaN, q: -1, attack: NaN, to: NaN, wet: NaN });
+    s.meow(NaN, -2, NaN);
+    s.duck(NaN);
+    s.duck(-5);
+    s.setMood({ intensity: NaN });
+    assert.equal(s.intensity, 0);
+    s.setTheme('constructor');
+    assert.ok(unknownThemes.has('constructor'), 'constructor не должен считаться известной темой');
+    s.emitSound('heart', { streak: 1 });
+    unknownThemes.delete('constructor');
+  });
   test('все звуки, которые зовёт игра, есть в audio.js', () => {
     const src = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
     const defined = new Set([...src.matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]));
@@ -1216,6 +1298,18 @@ test('согласованные подсказки раундов 23 и 25', ()
     const simWarn = Number(simSrc.match(/const FIREWORK_WARN = ([0-9.]+)/)?.[1]);
     const nyWarn = Number(nySrc.match(/const warnMax = isFinale \? ([0-9.]+)/)?.[1]);
     assert.equal(nyWarn, simWarn, `warnMax (${nyWarn}) должен совпадать с FIREWORK_WARN (${simWarn})`);
+  });
+
+  test('Renderer.setSkin и новогодние шары устойчивы к пустому изображению и большому hue', () => {
+    const ctx = new Proxy({ fillStyle: '' }, {
+      set(t, k, v) { if (k === 'fillStyle') assert.ok(typeof v === 'string' && v.length > 0, `пустой fillStyle: ${v}`); t[k] = v; return true; },
+      get: (t, k) => (k in t ? t[k] : () => {}),
+    });
+    const r = new Renderer({ getContext: () => ctx, width: 400, height: 720, style: {} });
+    r.setSkin(SKINS[0], { naturalWidth: 0, naturalHeight: 0 });
+    assert.equal(r.sticker, null, 'пустая картинка не даёт NaN-стикер');
+    drawNewYearObstacle(ctx, 'newyear-ornaments', 100, 200, { hue: 9, phase: 0 }, 0);
+    drawNewYearObstacle(ctx, 'newyear-ornaments', 100, 200, { hue: -3, phase: 0 }, 0);
   });
 }
 

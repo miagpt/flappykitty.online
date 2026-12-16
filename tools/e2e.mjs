@@ -679,6 +679,51 @@ await test('музыка: затухание, быстрый повторный 
   assert(Math.abs(result.silentOnWake) < 0.001 && !result.brokenOn, 'при сворачивании хвост заглушён, отказ устройства безопасен');
 });
 
+await test('звук: OfflineAudioContext без NaN и жёсткого перегруза (реверб + лимитер)', async (track) => {
+  const page = track(await game());
+  const report = await page.evaluate(async () => {
+    const { Sound } = await import('./assets/js/game/audio.js');
+    const OrigAC = window.AudioContext;
+    const out = [];
+    for (const theme of ['living', 'storm', 'newyear-finale', 'letter4']) {
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      const sound = new Sound();
+      window.AudioContext = function () { return ctx; };
+      try {
+        sound.open();
+      } finally {
+        window.AudioContext = OrigAC;
+      }
+      sound.setTheme(theme);
+      sound.setMood({ intensity: 1, boost: true });
+      sound.startMusic();
+      clearInterval(sound.timer); sound.timer = null;
+      sound.nextTime = 0.01;
+      sound.schedule();
+      for (const sfx of ['hit', 'thunder', 'heart', 'streak', 'meow']) sound.emitSound(sfx, { streak: 5 });
+      const buf = await ctx.startRendering();
+      sound.stopMusic(true);
+      let peak = 0;
+      let bad = 0;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const data = buf.getChannelData(ch);
+        for (let i = 0; i < data.length; i++) {
+          const v = data[i];
+          if (!Number.isFinite(v)) bad++;
+          else if (Math.abs(v) > peak) peak = Math.abs(v);
+        }
+      }
+      out.push({ theme, bad, peak: Number(peak.toFixed(4)) });
+    }
+    return out;
+  });
+  for (const r of report) {
+    assert(r.bad === 0, `${r.theme}: найдено ${r.bad} нечисловых сэмплов`);
+    assert(r.peak > 0.02, `${r.theme}: слишком тихий выход (${r.peak})`);
+    assert(r.peak <= 1.2, `${r.theme}: жёсткий перегруз (peak=${r.peak})`);
+  }
+});
+
 await test('сворачивание вкладки ставит игру на паузу', async (track) => {
   const page = track(await game());
   await page.click('#btnPlay');
