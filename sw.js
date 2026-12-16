@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-16'; // полный файл бонуса 41 и запасной ответ index.html для корня
+const VERSION = 'fk-17'; // обновлённые миниатюры и кадры 4-го уровня, звук, открытые раунды 1–3 уровней
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -134,10 +134,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function store(request, response) {
-  if (response && response.ok && response.type === 'basic') {
+function cacheKey(request) {
+  if (!request || !request.url) return request;
+  const base = self.location.href || `${self.location.origin}/`;
+  const url = new URL(request.url, base);
+  return url.origin + url.pathname;
+}
+
+function store(request, response, waitUntil) {
+  if (response && response.ok && (response.status === undefined || response.status === 200) && response.type === 'basic') {
     const copy = response.clone();
-    caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+    const key = cacheKey(request);
+    const write = caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {});
+    if (waitUntil) waitUntil(write);
   }
   return response;
 }
@@ -152,7 +161,9 @@ const fromCache = (request) =>
       if (hit) return hit;
       if (request && request.mode === 'navigate' && request.url) {
         const base = self.location.href || `${self.location.origin}/`;
-        if (new URL(request.url).pathname === new URL('./', base).pathname) {
+        const reqPath = new URL(request.url, base).pathname.replace(/\/$/, '');
+        const rootPath = new URL('./', base).pathname.replace(/\/$/, '');
+        if (reqPath === rootPath) {
           return cache.match('index.html', { ignoreSearch: true });
         }
       }
@@ -160,7 +171,7 @@ const fromCache = (request) =>
     })
     .catch(() => undefined);
 
-function networkFirst(request) {
+function networkFirst(request, waitUntil) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (r) => {
@@ -174,7 +185,7 @@ function networkFirst(request) {
     fetch(request)
       .then((response) => {
         clearTimeout(timer);
-        if (response.ok) done(store(request, response));
+        if (response.ok) done(store(request, response, waitUntil));
         else fromCache(request).then((c) => done(c || response));
       })
       .catch(() => {
@@ -184,11 +195,12 @@ function networkFirst(request) {
   });
 }
 
-function cacheFirst(request) {
+function cacheFirst(request, waitUntil) {
   return fromCache(request).then((cached) => {
     const fresh = fetch(request)
-      .then((response) => store(request, response))
+      .then((response) => store(request, response, waitUntil))
       .catch(() => cached || Response.error());
+    if (cached && waitUntil) waitUntil(fresh);
     return cached || fresh;
   });
 }
@@ -196,8 +208,10 @@ function cacheFirst(request) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   const isMedia = /\.(webp|png|jpe?g|svg|woff2)$/.test(url.pathname);
-  event.respondWith(isMedia ? cacheFirst(request) : networkFirst(request));
+  const waitUntil = (p) => { try { event.waitUntil(p); } catch (e) { /* поздний ответ после завершения fetch */ } };
+  event.respondWith(isMedia ? cacheFirst(request, waitUntil) : networkFirst(request, waitUntil));
 });

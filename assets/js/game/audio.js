@@ -53,13 +53,52 @@ const STYLE = {
   promthep: { bpm: 72, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 1, wave: 'sine' }, // рассвет
   letter3: { bpm: 68, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 1.2, wave: 'sine' }, // третье письмо
   letter4: { bpm: 74, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.95, wave: 'sine' }, // новогоднее письмо
+  // ---- четвёртый уровень: Новогодняя Ёлка ----
+  'newyear-bags': { bpm: 108, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.36 }, // сборы и шуршащие пакеты
+  'newyear-treebox': { bpm: 98, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.44, wave: 'triangle' }, // уютная распаковка
+  'newyear-ornaments': { bpm: 104, high: 12, arp: [0, 2, 1, 0, 2, 1, 2, 1], len: 0.48 }, // стеклянные шары
+  'newyear-snow': { bpm: 86, high: 12, arp: [0, 1, 2, 1, 2, 1, 0, 1], len: 0.78 }, // тихий снегопад
+  'newyear-lights': { bpm: 94, minor: true, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 0.54 }, // вечерние огоньки
+  'newyear-gifts': { bpm: 112, arp: [0, 2, 0, 1, 2, 1, 0, 2], len: 0.32, wave: 'triangle' }, // поиск подарков
+  'newyear-plush': { bpm: 80, high: 12, arp: [0, 1, 2, 1, 0, 1, 2, 1], len: 0.9 }, // тёплый плюшевый привал
+  'newyear-candy': { bpm: 118, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.28, wave: 'triangle' }, // бодрая красная смена
+  'newyear-branch': { bpm: 90, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.62, wave: 'triangle' }, // последняя веточка
+  'newyear-finale': { bpm: 84, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.85 }, // праздничный финал у ёлки
 };
+// Все четыре письма играют в нежной «писемной» аранжировке (без ударных и слабых долей),
+// сохраняя свою тональность, темп, тембр и рисунок из ROOTS/STYLE.
+const LETTER_THEMES = new Set(['letter', 'email', 'letter3', 'letter4']);
+const MUS_GAIN = 0.52;
+// Эффекты, которым нельзя глушить быстрые повторы (серии, звёзды, клики, ласка).
+const NO_THROTTLE = new Set(['heart', 'star', 'click', 'meow', 'purr']);
 // аккорды в полутонах от тоники: I – V – vi – IV (а ночью vi – IV – I – V)
 const PROG = {
   major: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]],
   minor: [[-3, 0, 4], [-7, -3, 0], [0, 4, 7], [-5, -1, 2]],
 };
+const HEART_SCALE = {
+  major: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21],
+  minor: [0, 3, 5, 7, 10, 12, 15, 17, 19, 22],
+};
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+/** Короткий тёплый импульсный отклик для стерео-реверберации (генерируется один раз, без файлов). */
+function makeReverbBuffer(ctx, sec = 1.25) {
+  const rate = ctx.sampleRate || 44100;
+  const len = Math.max(16, Math.floor(rate * sec));
+  const buf = ctx.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let smooth = 0;
+    for (let i = 0; i < d.length; i++) {
+      const env = Math.pow(1 - i / d.length, 2.7);
+      // лёгкое сглаживание убирает «жестяной» призвук в хвосте
+      smooth = smooth * 0.55 + (Math.random() * 2 - 1) * 0.45;
+      d[i] = smooth * env;
+    }
+  }
+  return buf;
+}
 
 // Имена тем, которых нет в ROOTS: сюда попадает опечатка вроде 'letter2', и её видно в проверках.
 export const unknownThemes = new Set();
@@ -76,6 +115,10 @@ export class Sound {
     this.timer = null;
     this.combo = 0;
     this.comboT = 0;
+    this.sleeping = false;
+    this.noiseBuf = null;
+    this.reverbSend = null;
+    this.lastPlayed = new Map();
     // «живая» музыка: слои добавляются по ходу раунда (см. setMood)
     this.intensity = 0;
     this.danger = false;
@@ -118,15 +161,37 @@ export class Sound {
       this.limiter.release.value = 0.18;
       this.master.connect(this.limiter).connect(this.ctx.destination);
       this.sfx = this.ctx.createGain();
-      this.sfx.connect(this.master);
+      // мягкий срез сверху сглаживает резкие гармоники на небольших динамиках телефона
+      this.sfxFilter = this.ctx.createBiquadFilter();
+      this.sfxFilter.type = 'lowpass';
+      this.sfxFilter.frequency.value = 7200;
+      this.sfxFilter.Q.value = 0.35;
+      this.sfx.connect(this.sfxFilter).connect(this.master);
       // музыка идёт через фильтр: в начале раунда она «приглушена», к финишу раскрывается
       this.mus = this.ctx.createGain();
-      this.mus.gain.value = 0.5;
+      this.mus.gain.value = MUS_GAIN;
       this.musFilter = this.ctx.createBiquadFilter();
       this.musFilter.type = 'lowpass';
       this.musFilter.frequency.value = 2400;
       this.musFilter.Q.value = 0.4;
       this.mus.connect(this.musFilter).connect(this.master);
+      // общий мягкий стерео-реверб: придаёт «шкатулке», письмам и звонким эффектам уютный объём
+      try {
+        if (typeof this.ctx.createConvolver === 'function') {
+          this.reverbSend = this.ctx.createGain();
+          this.reverbSend.gain.value = 0.22;
+          const conv = this.ctx.createConvolver();
+          conv.buffer = makeReverbBuffer(this.ctx);
+          const tone = this.ctx.createBiquadFilter();
+          tone.type = 'lowpass';
+          tone.frequency.value = 3600;
+          tone.Q.value = 0.3;
+          this.reverbSend.connect(conv).connect(tone).connect(this.master);
+          this.musFilter.connect(this.reverbSend);
+        }
+      } catch (e) {
+        this.reverbSend = null;
+      }
       // Safari считает звук «включённым жестом» только после первого проигранного буфера
       try {
         const src = this.ctx.createBufferSource();
@@ -137,20 +202,24 @@ export class Sound {
         /* не страшно */
       }
       // после звонка, будильника или блокировки экрана iOS ставит звук в 'interrupted' — будим сами
-      this.ctx.onstatechange = () => {
-        if (this.ctx.state === 'interrupted' && !document.hidden) this.ctx.resume().catch(() => {});
+      const ctx = this.ctx;
+      ctx.onstatechange = () => {
+        if (ctx.state === 'interrupted' && !document.hidden) ctx.resume().catch(() => {});
       };
     }
+    this.sleeping = false;
     // 'suspended' — обычная пауза, 'interrupted' — iOS после звонка или блокировки экрана
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   /** Вкладку свернули — отпускаем звуковое устройство, чтобы не тратить батарею. */
   sleep() {
+    this.sleeping = true;
     if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
   }
   /** Вкладку вернули. Если браузер не разрешит — звук вернётся с первым касанием (unlock). */
   wake() {
+    this.sleeping = false;
     if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
@@ -162,63 +231,138 @@ export class Sound {
     if (!on) this.stopMusic();
   }
 
-  tone(freq, dur, { type = 'sine', vol = 0.2, to = null, delay = 0, out = this.sfx, attack = 0.005 } = {}) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime + delay;
+  getNoiseBuffer() {
+    if (this.noiseBuf) return this.noiseBuf;
+    const rate = this.ctx.sampleRate || 44100;
+    const buf = this.ctx.createBuffer(1, Math.max(16, rate * 2), rate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noiseBuf = buf;
+    return buf;
+  }
+
+  sendReverb(node, wet, nodes) {
+    if (!wet || !this.reverbSend) return;
+    const s = this.ctx.createGain();
+    s.gain.value = wet;
+    node.connect(s).connect(this.reverbSend);
+    nodes.push(s);
+  }
+
+  tone(freq, dur, { type = 'sine', vol = 0.2, to = null, delay = 0, out = this.sfx, attack = 0.005, cutoff = null, wet = 0 } = {}) {
+    if (!this.ctx || !out || !Number.isFinite(freq) || freq <= 0 || !Number.isFinite(dur) || dur <= 0.005) return;
+    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const safeVol = Math.max(0.0001, vol);
+    const atk = Math.min(Math.max(0.002, attack), dur * 0.45);
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
+    const nodes = [o, g];
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
-    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    if (to && Number.isFinite(to) && to > 0) o.frequency.exponentialRampToValueAtTime(to, t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(safeVol, t + atk);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out);
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.012);
+    // у square/sawtooth срезаем самые резкие верхние гармоники, чтобы звук оставался тёплым
+    const fc = cutoff ?? (type === 'square' ? 2400 : type === 'sawtooth' ? 2200 : null);
+    let head = o;
+    if (fc) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(fc, t);
+      f.Q.value = 0.5;
+      head.connect(f);
+      head = f;
+      nodes.push(f);
+    }
+    head.connect(g).connect(out);
+    if (out !== this.musicRun) this.sendReverb(g, wet, nodes);
+    o.onended = () => {
+      for (const n of nodes) { try { n.disconnect(); } catch (e) { /* уже отсоединён */ } }
+    };
     o.start(t);
-    o.stop(t + dur + 0.02);
+    o.stop(t + dur + 0.025);
   }
 
-  noise(dur, { vol = 0.2, freq = 1200, q = 0.8, type = 'bandpass', delay = 0, out = this.sfx, to = null } = {}) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime + delay;
-    const len = Math.ceil(this.ctx.sampleRate * dur);
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  noise(dur, { vol = 0.2, freq = 1200, q = 0.8, type = 'bandpass', delay = 0, out = this.sfx, to = null, attack = 0.008, wet = 0 } = {}) {
+    if (!this.ctx || !out || !Number.isFinite(dur) || dur <= 0.005) return;
+    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const safeVol = Math.max(0.0001, vol);
+    const atk = Math.min(Math.max(0.003, attack), dur * 0.4);
+    const buf = this.getNoiseBuffer();
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
+    src.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
-    f.frequency.setValueAtTime(freq, t);
-    if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    f.frequency.setValueAtTime(Math.max(40, freq), t);
+    if (to && Number.isFinite(to) && to > 40) f.frequency.exponentialRampToValueAtTime(to, t + dur);
     f.Q.value = q;
     const g = this.ctx.createGain();
-    g.gain.value = vol;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(safeVol, t + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.012);
+    const nodes = [src, f, g];
     src.connect(f).connect(g).connect(out);
-    src.start(t);
+    if (out !== this.musicRun) this.sendReverb(g, wet, nodes);
+    src.onended = () => {
+      for (const n of nodes) { try { n.disconnect(); } catch (e) { /* уже отсоединён */ } }
+    };
+    const bufDur = Number.isFinite(buf.duration) ? buf.duration : 0;
+    if (bufDur > 0.05) src.start(t, Math.random() * (bufDur - 0.01));
+    else src.start(t);
+    src.stop(t + dur + 0.025);
   }
 
-  meow(delay = 0, pitch = 1) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime + delay;
-    const o = this.ctx.createOscillator();
-    const f = this.ctx.createBiquadFilter();
+  meow(delay = 0, pitch = 1, vol = 0.22) {
+    if (!this.ctx || !this.sfx) return;
+    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const f1 = this.ctx.createBiquadFilter();
+    const f2 = this.ctx.createBiquadFilter();
+    const g2 = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(520 * pitch, t);
-    o.frequency.linearRampToValueAtTime(880 * pitch, t + 0.12);
-    o.frequency.linearRampToValueAtTime(620 * pitch, t + 0.42);
-    f.type = 'bandpass';
-    f.Q.value = 4;
-    f.frequency.setValueAtTime(900, t);
-    f.frequency.linearRampToValueAtTime(2200, t + 0.14);
-    f.frequency.linearRampToValueAtTime(1100, t + 0.42);
+    o1.type = 'sawtooth';
+    o1.frequency.setValueAtTime(510 * pitch, t);
+    o1.frequency.linearRampToValueAtTime(860 * pitch, t + 0.12);
+    o1.frequency.linearRampToValueAtTime(610 * pitch, t + 0.4);
+    o2.type = 'triangle';
+    o2.frequency.setValueAtTime(1020 * pitch, t);
+    o2.frequency.linearRampToValueAtTime(1720 * pitch, t + 0.12);
+    o2.frequency.linearRampToValueAtTime(1220 * pitch, t + 0.4);
+    f1.type = 'bandpass';
+    f1.Q.value = 3.2;
+    f1.frequency.setValueAtTime(920, t);
+    f1.frequency.linearRampToValueAtTime(2100, t + 0.13);
+    f1.frequency.linearRampToValueAtTime(1120, t + 0.4);
+    f2.type = 'bandpass';
+    f2.Q.value = 4.2;
+    f2.frequency.setValueAtTime(1850, t);
+    f2.frequency.linearRampToValueAtTime(3000, t + 0.14);
+    f2.frequency.linearRampToValueAtTime(1900, t + 0.4);
+    g2.gain.value = 0.28;
+    lp.type = 'lowpass';
+    lp.frequency.value = 3400;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.28, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    o.connect(f).connect(g).connect(this.sfx);
-    o.start(t);
-    o.stop(t + 0.5);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.43);
+    g.gain.linearRampToValueAtTime(0, t + 0.45);
+    const nodes = [o1, o2, f1, f2, g2, lp, g];
+    o1.connect(f1).connect(lp);
+    o2.connect(f2).connect(g2).connect(lp);
+    lp.connect(g).connect(this.sfx);
+    this.sendReverb(g, 0.12, nodes);
+    o1.onended = () => {
+      for (const n of nodes) { try { n.disconnect(); } catch (e) { /* уже отсоединён */ } }
+    };
+    o1.start(t);
+    o2.start(t);
+    o1.stop(t + 0.48);
+    o2.stop(t + 0.48);
   }
 
   play(name, opt = {}) {
@@ -230,52 +374,72 @@ export class Sound {
   }
 
   emitSound(name, opt) {
-    if (!this.sound || !this.ctx) return;
+    if (!this.sound || !this.ctx || !this.sfx) return;
+    opt = opt || {};
     const now = this.ctx.currentTime;
+    // два одинаковых звука в одном кадре не складываются в щелчок
+    if (!NO_THROTTLE.has(name)) {
+      const prev = this.lastPlayed.get(name);
+      if (prev !== undefined && now - prev >= 0 && now - prev < 0.028) return;
+      this.lastPlayed.set(name, now);
+    }
     switch (name) {
-      case 'flap':
-        this.tone(430, 0.09, { type: 'triangle', vol: 0.1, to: 720 });
-        this.noise(0.07, { vol: 0.05, freq: 2400 });
+      case 'flap': {
+        const j = 0.97 + Math.random() * 0.06;
+        this.tone(410 * j, 0.095, { type: 'triangle', vol: 0.085, to: 690 * j, attack: 0.006 });
+        this.noise(0.08, { vol: 0.045, freq: 2100 * j, to: 2900 * j, q: 1.1, attack: 0.012 });
         break;
+      }
       case 'heart': {
-        // собираешь подряд — нота поднимается по гамме и раз в десять сердечек начинает круг заново
+        // собираешь подряд — нота поднимается по пентатонике текущего мира, не фальшивя поверх музыки
         if (opt.streak) this.combo = (opt.streak - 1) % 10;
         else {
           if (now - this.comboT > 1.2) this.combo = 0;
           else this.combo++;
         }
         this.comboT = now;
-        const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
-        const n = 76 + scale[Math.min(this.combo, scale.length - 1)];
-        this.tone(midi(n), 0.16, { type: 'sine', vol: 0.16 });
-        this.tone(midi(n + 12), 0.2, { type: 'sine', vol: 0.06, delay: 0.03 });
+        const minor = !!(STYLE[this.theme] && STYLE[this.theme].minor);
+        const scale = minor ? HEART_SCALE.minor : HEART_SCALE.major;
+        const base = 72 + ((ROOTS[this.theme] || 0) + 12) % 12;
+        const n = Math.min(98, base + scale[Math.min(this.combo, scale.length - 1)]);
+        this.tone(midi(n), 0.19, { type: 'sine', vol: 0.15, wet: 0.22 });
+        this.tone(midi(n + 12), 0.24, { type: 'sine', vol: 0.055, delay: 0.028, wet: 0.26 });
         break;
       }
-      case 'streak':
-        // серия из десяти сердечек — короткий перелив вверх
-        [84, 88, 91, 96].forEach((n, i) => this.tone(midi(n), 0.22, { type: 'triangle', vol: 0.12, delay: i * 0.045 }));
-        this.tone(midi(100), 0.5, { type: 'sine', vol: 0.07, delay: 0.2 });
+      case 'streak': {
+        // серия из десяти сердечек — короткий перелив вверх в ладу мира
+        const base = 72 + ((ROOTS[this.theme] || 0) + 12) % 12;
+        const minor = !!(STYLE[this.theme] && STYLE[this.theme].minor);
+        const notes = minor ? [0, 3, 7, 12] : [0, 4, 7, 12];
+        notes.forEach((step, i) => this.tone(midi(base + step), 0.26, { type: 'triangle', vol: 0.115, delay: i * 0.045, wet: 0.28 }));
+        this.tone(midi(base + (minor ? 15 : 16)), 0.56, { type: 'sine', vol: 0.07, delay: 0.2, wet: 0.34 });
         break;
+      }
       case 'streakEnd':
-        this.tone(midi(72), 0.16, { type: 'sine', vol: 0.06, to: midi(64) });
+        this.tone(midi(72), 0.16, { type: 'sine', vol: 0.055, to: midi(64) });
         break;
       case 'near':
         // пролёт впритирку: свист ветра
-        this.noise(0.22, { vol: 0.16, freq: 900, q: 1.4, to: 3600 });
-        this.tone(1300, 0.14, { type: 'sine', vol: 0.04, to: 2100, delay: 0.03 });
+        this.noise(0.22, { vol: 0.14, freq: 900, q: 1.4, to: 3400, attack: 0.015 });
+        this.tone(1300, 0.15, { type: 'sine', vol: 0.04, to: 2100, delay: 0.03, wet: 0.18 });
         break;
       case 'purr':
-        // мурчание: низкий «моторчик» с дрожанием громкости
-        for (let i = 0; i < 9; i++) this.tone(46 + (i % 2) * 3, 0.07, { type: 'sawtooth', vol: 0.11, delay: i * 0.055, attack: 0.012 });
+        // мягкое кошачье мурчание: тёплый фильтрованный низ без резкого треска
+        for (let i = 0; i < 9; i++) {
+          const env = i === 0 || i === 8 ? 0.65 : 1;
+          const d = i * 0.068;
+          this.tone(54 + (i % 2) * 3, 0.09, { type: 'sawtooth', vol: 0.095 * env, delay: d, attack: 0.022, cutoff: 240 });
+          this.tone(108 + (i % 2) * 4, 0.085, { type: 'triangle', vol: 0.04 * env, delay: d, attack: 0.022, cutoff: 260 });
+        }
         break;
       case 'seal':
         // сургуч на конверте
-        this.noise(0.09, { vol: 0.3, freq: 700, q: 0.7, type: 'lowpass' });
-        this.tone(180, 0.12, { type: 'triangle', vol: 0.14, to: 90 });
+        this.noise(0.09, { vol: 0.26, freq: 700, q: 0.7, type: 'lowpass' });
+        this.tone(180, 0.12, { type: 'triangle', vol: 0.13, to: 90 });
         break;
       case 'envelope':
-        this.noise(0.5, { vol: 0.16, freq: 1800, q: 0.3, to: 4200 });
-        [72, 76, 79, 84].forEach((n, i) => this.tone(midi(n), 0.9, { type: 'sine', vol: 0.09, delay: 0.25 + i * 0.14 }));
+        this.noise(0.5, { vol: 0.14, freq: 1800, q: 0.3, to: 3800, attack: 0.03 });
+        [72, 76, 79, 84].forEach((n, i) => this.tone(midi(n), 0.95, { type: 'sine', vol: 0.09, delay: 0.25 + i * 0.14, wet: 0.35 }));
         break;
       case 'photo':
         // щелчок затвора
@@ -283,11 +447,11 @@ export class Sound {
         this.noise(0.06, { vol: 0.22, freq: 2200, q: 0.6, delay: 0.07 });
         break;
       case 'fish':
-        [79, 83, 86, 91].forEach((n, i) => this.tone(midi(n), 0.2, { type: 'triangle', vol: 0.14, delay: i * 0.06 }));
+        [79, 83, 86, 91].forEach((n, i) => this.tone(midi(n), 0.24, { type: 'triangle', vol: 0.135, delay: i * 0.055, wet: 0.26 }));
         break;
       case 'power':
-        this.tone(330, 0.4, { type: 'triangle', vol: 0.16, to: 1320 });
-        this.tone(660, 0.4, { type: 'sine', vol: 0.08, to: 1980, delay: 0.05 });
+        this.tone(330, 0.42, { type: 'triangle', vol: 0.15, to: 1320, wet: 0.28 });
+        this.tone(660, 0.45, { type: 'sine', vol: 0.08, to: 1980, delay: 0.05, wet: 0.32 });
         break;
       case 'powerEnd':
         this.tone(900, 0.25, { type: 'triangle', vol: 0.08, to: 400 });
@@ -314,8 +478,8 @@ export class Sound {
         break;
       case 'clear':
         // дождь кончился: светлый перелив вверх
-        [67, 72, 76, 79, 84, 88].forEach((n, i) => this.tone(midi(n), 0.5, { type: 'sine', vol: 0.11, delay: i * 0.09 }));
-        this.tone(midi(91), 0.9, { type: 'triangle', vol: 0.06, delay: 0.56 });
+        [67, 72, 76, 79, 84, 88].forEach((n, i) => this.tone(midi(n), 0.55, { type: 'sine', vol: 0.11, delay: i * 0.09, wet: 0.34 }));
+        this.tone(midi(91), 0.95, { type: 'triangle', vol: 0.06, delay: 0.56, wet: 0.38 });
         break;
       case 'croak':
         // «ква»: два коротких хриплых звука — лягушонок сейчас прыгнет
@@ -368,9 +532,11 @@ export class Sound {
         break;
       // ---- третий уровень: Пхукет ----
       case 'planeWarn':
-        // посадочные огни и далёкий гул: два раза, чтобы успеть нырнуть
-        this.tone(72, 0.5, { type: 'sawtooth', vol: 0.05, to: 96 });
-        this.noise(0.4, { vol: 0.06, freq: 380, q: 0.5, type: 'lowpass' });
+        // посадочные огни и далёкий гул: два мягких сигнала, чтобы успеть нырнуть
+        this.tone(72, 0.48, { type: 'sawtooth', vol: 0.055, to: 96, cutoff: 420 });
+        this.noise(0.42, { vol: 0.06, freq: 380, q: 0.5, type: 'lowpass', attack: 0.04 });
+        this.tone(660, 0.1, { type: 'sine', vol: 0.055, delay: 0.02, wet: 0.2 });
+        this.tone(660, 0.1, { type: 'sine', vol: 0.055, delay: 0.2, wet: 0.2 });
         break;
       case 'plane':
         // борт над головой: низкий гул, который проходит сверху вниз
@@ -447,11 +613,12 @@ export class Sound {
         break;
       case 'mangoSticky':
         // манговый блин: мягкий перезвон и довольное «мяу» на два тона
-        [84, 88, 91].forEach((n, i) => this.tone(midi(n), 0.2, { type: 'sine', vol: 0.08, delay: i * 0.06 }));
+        [84, 88, 91].forEach((n, i) => this.tone(midi(n), 0.24, { type: 'sine', vol: 0.085, delay: i * 0.06, wet: 0.24 }));
+        this.meow(0.16, 1.32, 0.13);
         break;
       case 'mango':
         // шейк: звон льда в стакане
-        [88, 92, 95].forEach((n, i) => this.tone(midi(n), 0.16, { type: 'sine', vol: 0.09, delay: i * 0.05 }));
+        [88, 92, 95].forEach((n, i) => this.tone(midi(n), 0.2, { type: 'sine', vol: 0.09, delay: i * 0.05, wet: 0.26 }));
         break;
       case 'shell':
         // ракушка: щит, будто взяли в панцирь
@@ -472,45 +639,50 @@ export class Sound {
         this.tone(1560, 0.07, { type: 'sine', vol: 0.05 });
         break;
       case 'warn':
-        this.tone(980, 0.09, { type: 'square', vol: 0.06 });
-        this.tone(980, 0.09, { type: 'square', vol: 0.06, delay: 0.16 });
+        this.tone(920, 0.09, { type: 'square', vol: 0.055, cutoff: 1800 });
+        this.tone(920, 0.09, { type: 'square', vol: 0.055, delay: 0.16, cutoff: 1800 });
         break;
       case 'windwarn':
         // ветер только собирается: короткий свист, чтобы успеть понять, откуда дунуть
-        this.noise(0.45, { vol: 0.12, freq: 900, q: 1.2, to: 1700 });
-        this.tone(1240, 0.16, { type: 'sine', vol: 0.05, to: 880 });
+        this.noise(0.45, { vol: 0.11, freq: 900, q: 1.2, to: 1700, attack: 0.04 });
+        this.tone(1240, 0.16, { type: 'sine', vol: 0.05, to: 880, wet: 0.2 });
         break;
       case 'wind':
-        this.noise(1.3, { vol: 0.16, freq: 700, q: 0.4 });
+        this.noise(1.3, { vol: 0.14, freq: 700, q: 0.4, attack: 0.12 });
         break;
       case 'win':
-        this.duck(1.4);
-        [72, 76, 79, 84, 88].forEach((n, i) => this.tone(midi(n), 0.5, { type: 'triangle', vol: 0.16, delay: i * 0.11 }));
-        [60, 67, 72].forEach((n) => this.tone(midi(n), 1.3, { type: 'sine', vol: 0.07, delay: 0.5, attack: 0.05 }));
-        this.meow(0.6, 1.3);
+        this.duck(1.5);
+        [72, 76, 79, 84, 88].forEach((n, i) => this.tone(midi(n), 0.56, { type: 'triangle', vol: 0.155, delay: i * 0.11, wet: 0.34 }));
+        [60, 67, 72, 76].forEach((n) => this.tone(midi(n), 1.4, { type: 'sine', vol: 0.065, delay: 0.5, attack: 0.06, wet: 0.4 }));
+        this.meow(0.62, 1.28, 0.2);
         break;
       case 'lose':
-        [67, 63, 60, 55].forEach((n, i) => this.tone(midi(n), 0.34, { type: 'triangle', vol: 0.14, delay: 0.1 + i * 0.16 }));
+        [67, 63, 60, 55].forEach((n, i) => {
+          this.tone(midi(n), 0.38, { type: 'triangle', vol: 0.125, delay: 0.08 + i * 0.16, wet: 0.22 });
+          this.tone(midi(n - 12), 0.42, { type: 'sine', vol: 0.05, delay: 0.08 + i * 0.16, attack: 0.02 });
+        });
         break;
       case 'star':
-        this.tone(midi(88), 0.3, { type: 'sine', vol: 0.16 });
-        this.tone(midi(95), 0.4, { type: 'sine', vol: 0.1, delay: 0.06 });
+        this.tone(midi(88), 0.34, { type: 'sine', vol: 0.155, wet: 0.32 });
+        this.tone(midi(95), 0.44, { type: 'sine', vol: 0.095, delay: 0.06, wet: 0.38 });
         break;
       case 'click':
-        this.tone(660, 0.06, { type: 'triangle', vol: 0.1, to: 880 });
+        this.tone(620, 0.06, { type: 'triangle', vol: 0.085, to: 840, attack: 0.004 });
+        this.tone(1240, 0.04, { type: 'sine', vol: 0.028, to: 1560, delay: 0.006 });
         break;
       case 'buy':
-        [76, 81, 88].forEach((n, i) => this.tone(midi(n), 0.22, { type: 'sine', vol: 0.14, delay: i * 0.07 }));
+        [76, 81, 88].forEach((n, i) => this.tone(midi(n), 0.26, { type: 'sine', vol: 0.135, delay: i * 0.07, wet: 0.28 }));
+        this.tone(midi(93), 0.42, { type: 'triangle', vol: 0.055, delay: 0.22, wet: 0.34 });
         break;
       case 'nope':
-        this.tone(220, 0.14, { type: 'square', vol: 0.06 });
-        this.tone(196, 0.18, { type: 'square', vol: 0.06, delay: 0.12 });
+        this.tone(240, 0.12, { type: 'triangle', vol: 0.09, to: 210 });
+        this.tone(196, 0.18, { type: 'triangle', vol: 0.085, to: 168, delay: 0.11 });
         break;
       case 'meow':
         this.meow(0, 1.2);
         break;
       case 'paper':
-        this.noise(0.25, { vol: 0.14, freq: 3000, q: 0.3 });
+        this.noise(0.25, { vol: 0.12, freq: 2800, q: 0.35, attack: 0.018 });
         break;
     }
   }
@@ -578,7 +750,7 @@ export class Sound {
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
     g.linearRampToValueAtTime(0.16, t + 0.04);
-    g.linearRampToValueAtTime(0.5, t + 0.04 + sec);
+    g.linearRampToValueAtTime(MUS_GAIN, t + 0.04 + sec);
   }
 
   /** Настроение музыки. intensity 0…1 — насколько «раскрыта» мелодия (растёт к финишу и с серией сердечек);
@@ -601,18 +773,19 @@ export class Sound {
   }
 
   schedule() {
-    if (!this.ctx || !this.musicOn) return;
-    const letter = this.theme === 'letter';
+    if (!this.ctx || !this.musicOn || !this.musicRun || this.sleeping || this.ctx.state === 'closed') return;
+    const letter = LETTER_THEMES.has(this.theme);
     const style = STYLE[this.theme] || {};
     const minor = !!style.minor;
-    const bpm = letter ? 66 : style.bpm || 100;
+    const bpm = style.bpm || (letter ? 66 : 100);
     const eighth = 60 / bpm / 2;
     const root = 60 + (ROOTS[this.theme] || 0);
     const prog = minor ? PROG.minor : PROG.major;
     const out = this.musicRun;
     // Если страница подвисла, не доигрываем пропущенные ноты разом — продолжаем с текущего момента.
     if (this.nextTime < this.ctx.currentTime) this.nextTime = this.ctx.currentTime + 0.05;
-    while (this.nextTime < this.ctx.currentTime + 0.25) {
+    let steps = 0;
+    while (this.nextTime < this.ctx.currentTime + 0.25 && steps++ < 8) {
       const n = this.step++;
       const pos = n % 8;
       const bar = Math.floor(n / 8);
@@ -621,14 +794,17 @@ export class Sound {
       const lvl = this.intensity;
 
       if (letter) {
-        // музыка письма: медленные переборы и длинный тёплый аккорд, без ударных
-        const arp = [0, 1, 2, 1, 2, 1, 0, 1][pos];
-        this.tone(midi(root + 12 + chord[arp] + (pos === 4 ? 12 : 0)), 1.5, { type: 'sine', vol: 0.085, delay, out, attack: 0.012 });
+        // музыка любого из четырёх писем: медленные переборы и длинный тёплый аккорд, без ударных
+        const arp = (style.arp || [0, 1, 2, 1, 2, 1, 0, 1])[pos];
+        const lWave = style.wave || 'sine';
+        const lLen = style.len ? Math.max(1.1, style.len) : 1.5;
+        this.tone(midi(root + 12 + chord[arp] + (pos === 4 ? 12 : 0)), lLen, { type: lWave, vol: lWave === 'triangle' ? 0.075 : 0.085, delay, out, attack: 0.014 });
         if (pos === 0) {
           this.tone(midi(root - 12 + chord[0]), eighth * 8, { type: 'triangle', vol: 0.085, delay, out, attack: 0.08 });
-          chord.forEach((c) => this.tone(midi(root + c), eighth * 8, { type: 'sine', vol: 0.03, delay, out, attack: 0.5 }));
+          chord.forEach((c) => this.tone(midi(root + c), eighth * 8, { type: 'sine', vol: 0.032, delay, out, attack: 0.5 }));
         }
         if (pos === 6 && bar % 2 === 1) this.tone(midi(root + 24 + chord[2] + 2), 1.8, { type: 'sine', vol: 0.04, delay, out, attack: 0.02 });
+        if (this.theme === 'letter4' && pos === 2 && bar % 2 === 0) this.tone(midi(root + 36 + chord[1]), 1.1, { type: 'sine', vol: 0.022, delay, out, attack: 0.015 });
         this.nextTime += eighth;
         continue;
       }
@@ -660,6 +836,25 @@ export class Sound {
       } else if (this.theme === 'rainbow') {
         // после дождя: звонкая октава на сильную долю
         if (pos === 0 || pos === 4) this.tone(midi(root + 36 + chord[pos === 0 ? 0 : 2]), 0.7, { type: 'sine', vol: 0.03, delay, out });
+      } else if (this.theme === 'fireplace' || this.theme === 'bakery' || this.theme === 'dawn') {
+        // тёплая подложка на аккорде (и тихий треск поленьев у камина)
+        if (pos === 0) this.tone(midi(root + chord[1]), eighth * 7, { type: 'sine', vol: 0.026, delay, out, attack: 0.25 });
+        if (this.theme === 'fireplace' && (pos === 3 || pos === 6)) this.noise(0.025, { vol: 0.018, freq: 3400, q: 1.8, delay, out, attack: 0.003 });
+      } else if (this.theme === 'storm' || this.theme === 'typhoon') {
+        // тревожный шуршащий ветер и глубокий низ
+        if (pos === 0) this.noise(eighth * 4, { vol: 0.018, freq: 1100, to: 650, q: 0.6, delay, out, attack: 0.08 });
+        if (pos === 0 && bar % 2 === 0) this.tone(midi(root - 12 + chord[0]), eighth * 6, { type: 'sawtooth', vol: 0.014, delay, out, attack: 0.15, cutoff: 340 });
+      } else if (this.theme === 'patong' || this.theme === 'longtail' || this.theme === 'karon' || this.theme === 'promthep') {
+        // мягкое дыхание моря на начале каждого второго такта
+        if (pos === 0 && bar % 2 === 0) this.noise(eighth * 6, { vol: 0.02, freq: 720, to: 1350, q: 0.5, type: 'lowpass', delay, out, attack: 0.25 });
+      } else if (this.theme === 'oldtown' || this.theme === 'nightmarket') {
+        // игривый высокий акцент на слабой доле (фестиваль и огни)
+        if (pos === 2 || pos === 6) this.tone(midi(root + 24 + chord[2]), 0.14, { type: 'triangle', vol: 0.022, delay, out, attack: 0.004 });
+      } else if (this.theme.startsWith('newyear-')) {
+        // новогодняя «челеста»-искра и мягкие бубенцы в 4-м уровне
+        if ((pos === 0 || pos === 4) && bar % 2 === 0) this.tone(midi(root + 36 + chord[pos === 0 ? 2 : 0]), 0.65, { type: 'sine', vol: 0.024, delay, out, attack: 0.008 });
+        if (pos === 2 || pos === 6) this.noise(0.035, { vol: 0.014, freq: 5800, q: 2.2, delay, out, attack: 0.003 });
+        if (this.theme === 'newyear-finale' && pos === 0) this.tone(midi(root + chord[1]), eighth * 7.5, { type: 'sine', vol: 0.028, delay, out, attack: 0.3 });
       }
       // слой 2 — бас; на последней жизни он стучит чаще, как сердце
       if (pos === 0) this.tone(midi(root - 12 + chord[0]), eighth * 7, { type: 'triangle', vol: 0.09, delay, out, attack: 0.02 });

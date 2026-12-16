@@ -103,7 +103,7 @@ export class Sim {
   constructor({ mode = 'story', roundId = 1, viewW = 400, seed = Date.now(), worlds = null } = {}) {
     this.mode = mode;
     this.round = mode === 'story' ? ROUNDS.find((l) => l.id === roundId) || ROUNDS[0] : null;
-    this.viewW = viewW;
+    this.viewW = Number.isFinite(viewW) && viewW > 0 ? viewW : 400;
     this.rand = mulberry32(seed >>> 0);
     // Бесконечный режим: миры идут в случайном порядке, свой для каждого забега. Первый — всегда первый
     // из списка (гостиная): в нём разминка. Иначе до миров второго уровня не долетел бы почти никто.
@@ -123,7 +123,7 @@ export class Sim {
     this.scroll = 0; // прокрутка фона — идёт всегда, даже до старта
     this.status = 'ready'; // ready → playing → (dying → lost) | won
 
-    this.miaX = clamp(viewW * 0.28, 96, 250);
+    this.miaX = clamp(this.viewW * 0.28, 96, 250);
     this.hoverY = 330; // высота, на которой Мия парит до старта
     this.mia = { y: 330, vy: 0, rot: 0 };
 
@@ -194,6 +194,8 @@ export class Sim {
 
   /** Обновить ширину видимой области; в активном полёте сдвигаем miaX, сохраняя мировую позицию Мии (dist + miaX). */
   setViewW(viewW) {
+    if (!Number.isFinite(viewW) || viewW <= 0) return;
+    const grew = viewW > this.viewW;
     this.viewW = viewW;
     if (this.status !== 'playing') return;
     const target = clamp(viewW * 0.28, 96, 250);
@@ -204,6 +206,7 @@ export class Sim {
       this.dist += delta;
       this.miaX = next;
     }
+    if (grew) this.fill();
   }
 
   flap() {
@@ -477,6 +480,7 @@ export class Sim {
   /* ---------- шаг симуляции ---------- */
 
   step(dt) {
+    if (!Number.isFinite(dt) || dt <= 0) return;
     this.t += dt;
     const m = this.mia;
 

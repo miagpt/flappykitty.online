@@ -2,6 +2,7 @@
    (игра, записки, гардероб) — и для будущих игр вселенной Мии. */
 
 const KEY = 'flappykitty.save.v1';
+export const SAVE_KEY = KEY;
 
 /* Общий сброс. Прогресс лежит в браузере каждого устройства, стереть его оттуда «снаружи» нельзя.
    Поэтому у записи есть номер сброса: запись с меньшим номером (или без него) при первом же открытии
@@ -13,7 +14,12 @@ export const SAVE_EPOCH = 1;
 /* Пляжный гардероб (вторая полка одежды). Формат сохранения только расширяется:
    у старых записей поля `beach` нет, и оно появляется пустым. */
 import { cleanBeach, EMPTY_BEACH, beachItem as beachItemById } from './game/beach.js';
-import { SKINS } from './game/levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, SKINS, firstRoundOf } from './game/levels.js';
+
+const FIRST_LOCKED_ROUND = LEVELS.some((lv) => lv.id > OPEN_LEVELS) ? firstRoundOf(OPEN_LEVELS + 1) : ROUNDS.length + 1;
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const count = (v) => (Number.isFinite(v) && v > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(v)) : 0);
+const safeKey = (k) => typeof k === 'string' && !BAD_KEYS.has(k);
 
 const DEFAULTS = {
   v: 1,
@@ -22,7 +28,7 @@ const DEFAULTS = {
   hearts: 0, // «кошелёк» сердечек — общая валюта вселенной
   totalHearts: 0, // сколько собрано за всё время
   best: 0, // рекорд бесконечного режима
-  levels: {}, // { [номер раунда 1–20]: { stars, hearts, done } } — имя поля старое, менять его нельзя: это сохранения игроков
+  levels: {}, // { [номер раунда]: { stars, hearts, done } } — имя поля старое, менять его нельзя: это сохранения игроков
   notes: [], // id открытых записок (номер раунда)
   seenNotes: [], // прочитанные записки
   skins: ['super'],
@@ -70,35 +76,40 @@ function read() {
   // Запись сделана до общего сброса — начинаем с чистого листа (см. SAVE_EPOCH).
   const stale = !!raw && !(data.epoch >= SAVE_EPOCH);
   if (stale) data = {};
-  unknownBeachItems = Array.isArray(data.beachItems) ? data.beachItems.filter((id) => typeof id === 'string' && !beachItemById(id)) : [];
+  unknownBeachItems = Array.isArray(data.beachItems) ? data.beachItems.filter((id) => safeKey(id) && !beachItemById(id)) : [];
   unknownBeach = {};
   replacedBeachSlots = new Set();
   if (data.beach && typeof data.beach === 'object' && !Array.isArray(data.beach)) {
     for (const [slot, value] of Object.entries(data.beach)) {
+      if (!safeKey(slot)) continue;
       if (!Object.hasOwn(EMPTY_BEACH, slot) || (typeof value === 'string' && !beachItemById(value))) unknownBeach[slot] = value;
     }
   }
   // Каждое поле проверяем: сохранение могли поправить руками или оно осталось от старой версии.
-  const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   const ids = (v) => (Array.isArray(v) ? Array.from(new Set(v.filter((x) => Number.isInteger(x) && x > 0))) : []);
   const levels = {};
   unknownLevels = {};
   if (data.levels && typeof data.levels === 'object' && !Array.isArray(data.levels)) {
     for (const [id, l] of Object.entries(data.levels)) {
+      if (!safeKey(id)) continue;
       if (!/^[1-9]\d*$/.test(id)) {
         if (id && !/^[+-]?\d+$/.test(id.trim())) unknownLevels[id] = l;
         continue;
       }
       if (!l || typeof l !== 'object' || Array.isArray(l)) continue;
-      levels[id] = { ...l, done: !!l.done, stars: Math.min(3, count(l.stars)), hearts: count(l.hearts) };
+      const cleanLevel = {};
+      for (const [k, v] of Object.entries(l)) if (safeKey(k)) cleanLevel[k] = v;
+      levels[id] = { ...cleanLevel, done: !!l.done, stars: Math.min(3, count(l.stars)), hearts: count(l.hearts) };
     }
   }
-  const skins = Array.isArray(data.skins) ? data.skins.filter((x) => typeof x === 'string') : [];
-  const beachItems = Array.isArray(data.beachItems) ? data.beachItems.filter((x) => typeof x === 'string') : [];
+  const extra = {};
+  for (const [k, v] of Object.entries(data)) if (safeKey(k)) extra[k] = v;
+  const skins = Array.isArray(data.skins) ? data.skins.filter((x) => safeKey(x) && x) : [];
+  const beachItems = Array.isArray(data.beachItems) ? data.beachItems.filter((x) => safeKey(x)) : [];
   const notes = ids(data.notes);
   const seenNotes = ids(data.seenNotes);
   cache = {
-    ...data, // незнакомые поля сохраняем: их могут добавить будущие игры
+    ...extra, // незнакомые поля сохраняем: их могут добавить будущие игры
     ...DEFAULTS,
     v: Number.isSafeInteger(data.v) && data.v > 1 ? data.v : DEFAULTS.v,
     epoch: Math.max(SAVE_EPOCH, count(data.epoch)), // номер из более новой версии не понижаем: иначе она сбросила бы запись ещё раз
@@ -158,15 +169,16 @@ export const save = {
   },
   set(patch) {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
-    Object.assign(read(), patch);
+    const d = read();
+    for (const [k, v] of Object.entries(patch)) if (safeKey(k)) d[k] = v;
     if (Object.hasOwn(patch, 'beach')) for (const slot of Object.keys(EMPTY_BEACH)) replacedBeachSlots.add(slot);
     write();
   },
   addHearts(n) {
     if (!Number.isSafeInteger(n) || n <= 0) return;
     const d = read();
-    d.hearts += n;
-    d.totalHearts += n;
+    d.hearts = Math.min(Number.MAX_SAFE_INTEGER, d.hearts + n);
+    d.totalHearts = Math.min(Number.MAX_SAFE_INTEGER, d.totalHearts + n);
     write();
   },
   spendHearts(n) {
@@ -178,23 +190,29 @@ export const save = {
   },
   /** Записать результат раунда. Возвращает true, если раунд пройден впервые. */
   completeRound(id, stars, hearts) {
+    if (!Number.isInteger(id) || id < 1) return false;
+    const cleanStars = Math.min(3, count(stars));
+    const cleanHearts = count(hearts);
     const d = read();
     const prev = d.levels[id];
     const first = !prev || !prev.done;
     d.levels[id] = {
       ...(prev || {}),
       done: true,
-      stars: Math.max(stars, prev ? prev.stars || 0 : 0),
-      hearts: Math.max(hearts, prev ? prev.hearts || 0 : 0),
+      stars: Math.max(cleanStars, prev ? prev.stars || 0 : 0),
+      hearts: Math.max(cleanHearts, prev ? prev.hearts || 0 : 0),
     };
     if (!d.notes.includes(id)) d.notes.push(id);
     write();
     return first;
   },
   isRoundOpen(id) {
-    if (id <= 1) return true;
+    // Все раунды первых OPEN_LEVELS уровней открыты сразу для всех.
+    // Закрыты только раунды четвёртого (и последующих) уровней — до первого прохождения предыдущего.
+    if (!Number.isInteger(id) || id < 1) return false;
+    if (id < FIRST_LOCKED_ROUND) return true;
     const levels = read().levels;
-    // уже пройденный раунд открыт всегда: у старых игроков финал пройден, а раунды перед ним — ещё нет
+    // Уже пройденный раунд остаётся открытым всегда на этом устройстве.
     if (levels[id] && levels[id].done) return true;
     const prev = levels[id - 1];
     return !!(prev && prev.done);
@@ -208,6 +226,7 @@ export const save = {
     return Object.values(read().levels).reduce((s, l) => s + (l.stars || 0), 0);
   },
   markNoteSeen(id) {
+    if (!Number.isInteger(id) || id < 1) return;
     const d = read();
     if (!d.seenNotes.includes(id)) {
       d.seenNotes.push(id);
@@ -229,8 +248,8 @@ export const save = {
   },
   /** Надеть купленную вещь (или снять, передав null). Купальник снять нельзя. */
   wearBeachItem(slot, id) {
+    if (!Object.hasOwn(EMPTY_BEACH, slot)) return false;
     const d = read();
-    if (!(slot in d.beach)) return false;
     if (id === null) {
       if (slot === 'swim') return false;
       d.beach[slot] = null;
@@ -257,6 +276,7 @@ export const save = {
     return true;
   },
   unlockSkin(id) {
+    if (!safeKey(id) || !id) return;
     const d = read();
     if (!d.skins.includes(id)) d.skins.push(id);
     write();

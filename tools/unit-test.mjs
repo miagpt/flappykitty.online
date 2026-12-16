@@ -28,7 +28,7 @@ const HAZARDS = [
   'firecracker', 'lantern', 'firework', 'swirl', 'scooter', 'coconut',
 ];
 const { Sim } = await import('../assets/js/game/sim.js');
-const { LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, roundsInLevel, firstRoundOf, TOTAL_ROUNDS, SKINS, POWERUPS, WORLD, ENDLESS_THEMES, endlessParams } = await import('../assets/js/game/levels.js');
+const { LEVELS, OPEN_LEVELS, ROUNDS, ROUNDS_PER_LEVEL, roundsOf, roundsInLevel, firstRoundOf, TOTAL_ROUNDS, SKINS, POWERUPS, WORLD, ENDLESS_THEMES, endlessParams } = await import('../assets/js/game/levels.js');
 const { THEMES } = await import('../assets/js/game/themes.js');
 const { CONFIG, isBirthday } = await import('../assets/js/config.js');
 
@@ -642,18 +642,27 @@ test('второй уровень: каждая опасность появля�
 const { save, SAVE_EPOCH } = await import('../assets/js/storage.js');
 const beachMod = await import('../assets/js/game/beach.js');
 
-test('сохранение: раунды открываются по очереди', () => {
+test('сохранение: первые три уровня открыты сразу, четвёртый — по очереди после прохождения', () => {
   save.reset();
-  assert.equal(save.isRoundOpen(1), true);
-  assert.equal(save.isRoundOpen(2), false);
+  const firstLocked = firstRoundOf(OPEN_LEVELS + 1);
+  for (let i = 1; i < firstLocked; i++) assert.equal(save.isRoundOpen(i), true, `раунд ${i} должен быть открыт сразу`);
+  for (let i = firstLocked; i <= ROUNDS.length; i++) assert.equal(save.isRoundOpen(i), false, `раунд ${i} должен быть закрыт до прохождения`);
+  assert.equal(save.isRoundOpen(0), false, 'неположительный номер не открыт');
+  assert.equal(save.isRoundOpen(-1), false, 'отрицательный номер не открыт');
   assert.equal(save.nextRound(ROUNDS.length), 1);
   assert.equal(save.completeRound(1, 2, 20), true, 'первое прохождение');
   assert.equal(save.completeRound(1, 1, 5), false, 'повторное прохождение');
   assert.equal(save.data.levels[1].stars, 2, 'лучший результат не затирается худшим');
-  assert.equal(save.isRoundOpen(2), true);
+  assert.equal(save.isRoundOpen(firstLocked), false, 'прохождение 1-го раунда не открывает 4-й уровень');
   assert.equal(save.nextRound(ROUNDS.length), 2);
   assert.deepEqual(save.data.notes, [1]);
   assert.equal(save.totalStars(), 2);
+  // прохождение последнего раунда 3-го уровня открывает первый раунд 4-го (не требуя прохождения 2..29)
+  save.completeRound(firstLocked - 1, 1, 10);
+  assert.equal(save.isRoundOpen(firstLocked), true, 'после финала 3-го уровня открывается первый раунд 4-го');
+  assert.equal(save.isRoundOpen(firstLocked + 1), false, 'второй раунд 4-го уровня ещё закрыт');
+  save.completeRound(firstLocked, 3, 25);
+  assert.equal(save.isRoundOpen(firstLocked + 1), true, 'после первого раунда 4-го уровня открывается второй');
 });
 
 test('сохранение: сердечки нельзя потратить в минус', () => {
@@ -780,7 +789,8 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     assert.deepEqual([d.sound, d.music], [true, true], 'звук и музыка включены, как у нового игрока');
     assert.equal(d.future, undefined, 'незнакомые поля старой записи тоже стёрты');
     assert.equal(s.nextRound(ROUNDS.length), 1);
-    assert.equal(s.isRoundOpen(2), false);
+    assert.equal(s.isRoundOpen(firstRoundOf(OPEN_LEVELS + 1) - 1), true);
+    assert.equal(s.isRoundOpen(firstRoundOf(OPEN_LEVELS + 1)), false);
     assert.equal(s.totalStars(), 0);
     // чистая запись уже лежит в хранилище — её увидят страницы сайта, которые ничего не пишут
     const raw = JSON.parse(store.get('flappykitty.save.v1'));
@@ -852,6 +862,73 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     }
     const missing = [...called].filter((c) => !defined.has(c));
     assert.deepEqual(missing, [], `звуки без ветки в audio.js: ${missing.join(', ')}`);
+  });
+  test('у всех 10 тем 4-го уровня есть свой стиль в audio.js, а noise/tone/letters/sleep безопасны', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
+    for (const r of roundsOf(4)) {
+      assert.ok(src.includes(`'${r.theme}':`), `в audio.js STYLE нет темы ${r.theme}`);
+    }
+    for (const lt of ['letter', 'email', 'letter3', 'letter4']) {
+      assert.ok(src.includes(`'${lt}'`), `тема письма ${lt} отсутствует в audio.js`);
+    }
+    const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime(v) { assert.ok(v > 0, `exponentialRamp <= 0: ${v}`); }, setTargetAtTime() {}, cancelScheduledValues() {} });
+    let buffers = 0;
+    let oscs = 0;
+    const node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect(x) { return x; }, disconnect() {}, start() {}, stop() {} });
+    const fakeCtx = {
+      state: 'running', currentTime: 1, sampleRate: 44100, destination: node(),
+      createGain: node, createBiquadFilter: node, createDynamicsCompressor: node,
+      createOscillator() { oscs++; return node(); },
+      createBufferSource: node,
+      createBuffer(ch, len, sr) { buffers++; return { duration: len / sr, getChannelData: () => new Float32Array(Math.min(len, 32)) }; },
+      resume() { return Promise.resolve(); }, suspend() { return Promise.resolve(); },
+    };
+    const prevWin = globalThis.window;
+    globalThis.window = { AudioContext: class { constructor() { return fakeCtx; } } };
+    try {
+      const s = new Sound();
+      s.unlock();
+      assert.equal(s.reverbSend, null, 'без createConvolver реверб безопасно отключён');
+      // некорректные аргументы не бросают исключений
+      s.tone(0, 0.2); s.tone(440, 0); s.tone(440, 0.01, { vol: 0, attack: 0.5, delay: -1 });
+      s.noise(0); s.noise(0.1, { vol: -1, delay: -0.5 });
+      // все 60 SFX, которые находит e2e.mjs в emitSound, отрабатывают без ошибок с обоими вариантами opt
+      const start = src.indexOf('  emitSound(name, opt) {');
+      const end = src.indexOf('  /* ---------- музыка:', start);
+      assert.ok(start >= 0 && end > start, 'блок emitSound должен находиться парсером e2e.mjs');
+      const sfxNames = [...src.slice(start, end).matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]);
+      assert.ok(sfxNames.length >= 60, `ожидалось >= 60 SFX, найдено ${sfxNames.length}`);
+      for (const n of sfxNames) {
+        s.lastPlayed.clear();
+        s.emitSound(n, { streak: 37 });
+        s.lastPlayed.clear();
+        s.emitSound(n, {});
+      }
+      const bAfterFirst = buffers;
+      s.noise(0.1); s.noise(0.1); s.noise(0.1);
+      assert.equal(buffers, bAfterFirst, 'буфер шума кэшируется, а не пересоздаётся на каждый вызов');
+      // все 4 письма при высокой intensity не падают и планируются в нежной ветке
+      s.startMusic();
+      clearInterval(s.timer); s.timer = null;
+      s.setMood({ intensity: 1 });
+      for (const lt of ['letter', 'email', 'letter3', 'letter4']) {
+        const before = oscs;
+        s.setTheme(lt);
+        s.step = 0;
+        s.nextTime = fakeCtx.currentTime;
+        s.schedule();
+        assert.ok(oscs > before, `письмо ${lt} должно планировать ноты`);
+      }
+      // во сне планировщик не плодит ноты
+      s.sleep();
+      const beforeSleep = oscs;
+      s.nextTime = fakeCtx.currentTime - 1;
+      s.schedule();
+      assert.equal(oscs, beforeSleep, 'в sleep() планировщик не должен создавать осцилляторы');
+      s.stopMusic(true);
+    } finally {
+      globalThis.window = prevWin;
+    }
   });
 }
 
@@ -1082,6 +1159,8 @@ test('согласованные подсказки раундов 23 и 25', ()
     assert.equal(run('miagpt.github.io', '/flappykitty.online/nope/deep'), '/flappykitty.online/');
     assert.equal(run('miagpt.github.io', '//evil.example/x'), '/');
     assert.equal(run('miagpt.github.io', '/bad"><svg>/x'), '/');
+    assert.equal(run('miagpt.github.io', '/./x'), '/');
+    assert.equal(run('miagpt.github.io', '/../x'), '/');
     assert.equal(run('miagpt.github.io', '/'), '/');
   });
 
@@ -1109,6 +1188,34 @@ test('согласованные подсказки раундов 23 и 25', ()
     for (const type of types) {
       assert.doesNotThrow(() => r.handle({ type, kind: 'shield', lives: 0 }, sim), `ошибка в handle для события ${type}`);
     }
+  });
+
+  test('Sim и endlessParams устойчивы к невалидным viewW, dt и пустому списку миров', () => {
+    const s = new Sim({ mode: 'story', roundId: 1, viewW: 0, seed: 1 });
+    assert.ok(s.viewW > 0 && Number.isFinite(s.miaX));
+    const sNan = new Sim({ mode: 'story', roundId: 1, viewW: NaN, seed: 1 });
+    assert.ok(sNan.viewW > 0 && Number.isFinite(sNan.miaX));
+    s.flap();
+    const t0 = s.t, d0 = s.dist;
+    s.step(0); s.step(-0.5); s.step(NaN); s.step(Infinity);
+    assert.equal(s.t, t0); assert.equal(s.dist, d0);
+    s.setViewW(0); s.setViewW(NaN); s.setViewW(-100);
+    assert.ok(s.viewW > 0 && Number.isFinite(s.dist));
+    const gatesBefore = s.gates.length;
+    s.setViewW(1400);
+    assert.ok(s.gates.length >= gatesBefore && Number.isFinite(s.dist) && s.dist >= 0);
+
+    const ep = endlessParams(24, []);
+    assert.ok(ENDLESS_THEMES.includes(ep.theme), 'пустой worlds падает обратно на ENDLESS_THEMES');
+    assert.ok(ep.hazards.every((h) => typeof h === 'string' && h.length > 0), 'в hazards не попадает undefined');
+  });
+
+  test('новогодний фейерверк: время предупреждения совпадает с FIREWORK_WARN в sim.js', () => {
+    const simSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/sim.js'), 'utf8');
+    const nySrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/newyear-obstacles.js'), 'utf8');
+    const simWarn = Number(simSrc.match(/const FIREWORK_WARN = ([0-9.]+)/)?.[1]);
+    const nyWarn = Number(nySrc.match(/const warnMax = isFinale \? ([0-9.]+)/)?.[1]);
+    assert.equal(nyWarn, simWarn, `warnMax (${nyWarn}) должен совпадать с FIREWORK_WARN (${simWarn})`);
   });
 }
 

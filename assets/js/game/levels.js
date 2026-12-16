@@ -25,6 +25,10 @@ export const WORLD = {
 /** Сколько раундов в уровне по умолчанию — десять. */
 export const ROUNDS_PER_LEVEL = 10;
 
+/** Сколько первых уровней открыты сразу для всех без предварительного прохождения их раундов.
+    Раунды остальных уровней (начиная с 4-го) открываются по очереди после прохождения предыдущего. */
+export const OPEN_LEVELS = 3;
+
 /** Уровни. Раунды уровня — это ROUNDS с тем же level (см. roundsOf); сколько их — поле rounds. */
 export const LEVELS = [
   { id: 1, name: 'Первая дорога', about: 'От дивана до самого главного сердца', rounds: 10 },
@@ -613,9 +617,11 @@ const ENDLESS_HAZARD = {
 /** Параметры бесконечного режима: сложность растёт с каждыми воротами. */
 export function endlessParams(passed, worlds = ENDLESS_THEMES) {
   const k = Math.min(1, passed / 45);
-  const theme = worlds[Math.floor(passed / ENDLESS_STEP) % worlds.length];
+  const pool = Array.isArray(worlds) && worlds.length ? worlds : ENDLESS_THEMES;
+  const theme = pool[Math.floor(passed / ENDLESS_STEP) % pool.length];
   // первые два мира — разминка: сначала пусто, потом только шарики с сердечками; дальше у каждого мира свой обитатель
-  const hazards = passed < ENDLESS_STEP ? [] : passed < ENDLESS_STEP * 2 ? ['balloon'] : [ENDLESS_HAZARD[theme]];
+  const mainHazard = ENDLESS_HAZARD[theme];
+  const hazards = passed < ENDLESS_STEP ? [] : passed < ENDLESS_STEP * 2 ? ['balloon'] : mainHazard ? [mainHazard] : [];
   // в долгом забеге к обитателю добавляются огурцы (кроме мира летучих мышей — там хватает своих)
   if (passed >= ENDLESS_CUCUMBERS_FROM && !hazards.includes('cucumber') && !hazards.includes('bat')) hazards.push('cucumber');
   return {

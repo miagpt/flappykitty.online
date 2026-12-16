@@ -2,7 +2,7 @@
 
 import { CONFIG, setSignature, isBirthday } from '../config.js';
 import { save } from '../storage.js';
-import { LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
+import { LEVELS, OPEN_LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
 import { BEACH_SLOTS, BEACH_ITEMS, beachItemsOf } from './beach.js';
 import { drawBeachWear } from './beach-layers.js';
 import { Sim } from './sim.js';
@@ -105,7 +105,11 @@ async function boot() {
   try {
     await applySkin(d.skin);
   } catch (e) {
-    await applySkin('super');
+    try {
+      await applySkin('super');
+    } catch (e2) {
+      // даже если картинки не загрузились, игра не должна зависнуть на экране загрузки
+    }
   }
   if (document.fonts && document.fonts.ready) {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
@@ -366,7 +370,13 @@ function renderLevels() {
           <span class="level__stars" aria-hidden="true">${[1, 2, 3].map((n) => `<svg class="icon${st >= n ? ' on' : ''}"><use href="#i-star"/></svg>`).join('')}</span>
         </span>`;
       $('.level__name', b).textContent = roundName(l);
-      $('.level__tag', b).textContent = can ? l.tagline : l.no === 1 ? `Пройди уровень ${l.level - 1}` : `Пройди раунд ${l.no - 1}`;
+      $('.level__tag', b).textContent = can
+        ? l.tagline
+        : l.no === 1
+          ? l.level - 1 <= OPEN_LEVELS
+            ? `Пройди финал уровня ${l.level - 1}`
+            : `Пройди уровень ${l.level - 1}`
+          : `Пройди раунд ${l.no - 1}`;
       b.addEventListener('click', () => {
         sound.play('click');
         startRound(l.id);
@@ -408,13 +418,12 @@ function worldName(theme) {
   return r ? roundName(r) : THEMES[theme].name;
 }
 
-/** Миры бесконечного режима: первый уровень — всегда, следующие — когда открыт их первый раунд
-    (чтобы не показывать миры третьего уровня заранее). */
+/** Миры бесконечного режима: только уже открытые уровни (чтобы не показывать закрытые миры 4-го уровня заранее). */
 function endlessWorlds() {
   return ROUNDS.filter((r) => r.level === 1 || DEV || save.isRoundOpen(firstRoundOf(r.level))).map((r) => r.theme);
 }
 
-/** Пляжная полка открывается вместе с третьим уровнем: до него гардероб спойлерит сюжет. */
+/** Пляжная полка открывается вместе с третьим уровнем (доступна сразу, пока 3-й уровень открыт). */
 function beachOpen() {
   return DEV || save.isRoundOpen(firstRoundOf(3));
 }
@@ -1238,6 +1247,10 @@ function bind() {
 
   // вкладку закрыли посреди полёта — собранные сердечки всё равно остаются
   window.addEventListener('pagehide', bankHearts);
+  // возврат кнопкой «Назад» из bfcache Safari: прогресс или звук могли измениться на других страницах
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload();
+  });
 
   // изменение сохранения в другой вкладке: обновляем спокойные экраны, не сбивая активный полёт или записку
   window.addEventListener('storage', (e) => {
