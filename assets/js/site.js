@@ -1,7 +1,7 @@
 /* Общий скрипт обычных страниц сайта (не игры):
    кошелёк сердечек в шапке и просмотр фотографий в альбоме. */
 
-import { save } from './storage.js';
+import { SAVE_KEY, save } from './storage.js';
 import { roundsOf } from './game/levels.js';
 
 // Страницу вернули кнопкой «Назад» из памяти браузера — в игре за это время мог измениться прогресс.
@@ -29,7 +29,9 @@ if (walletBox) {
     document.documentElement.classList.toggle('has-wallet', visible);
   };
   refreshWallet();
-  window.addEventListener('storage', refreshWallet);
+  window.addEventListener('storage', (e) => {
+    if (e.key === SAVE_KEY || e.key === null) refreshWallet();
+  });
 }
 
 /* ---------- альбом ---------- */
@@ -56,8 +58,10 @@ if (album && box) {
     cap.textContent = btn.dataset.cap;
     count.textContent = `${current + 1} / ${photos.length}`;
     // Только открытый соседний кадр: заблокированные бонусы не включаем в просмотр.
-    const next = photos[(current + 1) % photos.length];
-    new Image().src = next.dataset.full;
+    if (photos.length > 1) {
+      const next = photos[(current + 1) % photos.length];
+      new Image().src = next.dataset.full;
+    }
   };
 
   const refreshBonuses = () => {
@@ -81,7 +85,9 @@ if (album && box) {
   };
   refreshBonuses();
   // Сохранение могло измениться в другой вкладке. storage.js инвалидирует свой кеш первым.
-  window.addEventListener('storage', refreshBonuses);
+  window.addEventListener('storage', (e) => {
+    if (e.key === SAVE_KEY || e.key === null) refreshBonuses();
+  });
 
   if (typeof box.showModal === 'function') {
     allPhotos.forEach((btn) => {
@@ -103,14 +109,16 @@ if (album && box) {
       if (e.target === box) box.close();
     });
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') show(current - 1);
-      if (e.key === 'ArrowRight') show(current + 1);
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1); }
     });
     box.addEventListener('close', () => {
       swipe = null;
       img.removeAttribute('src');
-      if (opener && !opener.hidden) opener.focus();
-      else opener?.closest('.album-bonus')?.querySelector('.album-bonus__locked')?.focus();
+      const target = opener;
+      opener = null;
+      if (target && !target.hidden) target.focus();
+      else target?.closest('.album-bonus')?.querySelector('.album-bonus__locked')?.focus();
     });
 
     // Свайп влево и вправо на телефоне.

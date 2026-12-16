@@ -604,6 +604,23 @@ NAMES.push('новый игрок сразу запускает раунд 30, �
   equal(q(`#levelList .level[data-round="${FIRST_LOCKED + 1}"]`).disabled, true, 'второй раунд 4-го уровня ещё закрыт');
 });
 
+NAMES.push('страница записок обновляется при изменении и сбросе сохранения в другой вкладке'); await test('страница записок обновляется при изменении и сбросе сохранения в другой вкладке', async () => {
+  await openPage('love.html');
+  await wait(200);
+  equal(text('#noteCount'), `Открыто 0 из ${CARDS}`, 'изначально всё заперто');
+  // Чужой ключ localStorage не должен трогать счётчик.
+  globalThis.window.dispatchEvent(new globalThis.window.StorageEvent('storage', { key: 'unrelated' }));
+  equal(text('#noteCount'), `Открыто 0 из ${CARDS}`);
+  // В соседней вкладке открыли 1-ю записку.
+  globalThis.window.localStorage.setItem('flappykitty.save.v1', JSON.stringify({ epoch: 1, levels: levelsDone(1, 1), notes: [1], seenNotes: [], plays: 1 }));
+  globalThis.window.dispatchEvent(new globalThis.window.StorageEvent('storage', { key: 'flappykitty.save.v1' }));
+  equal(text('#noteCount'), `Открыто 1 из ${CARDS}`, 'открытая записка появилась без перезагрузки');
+  // В соседней вкладке сбросили прогресс.
+  globalThis.window.localStorage.setItem('flappykitty.save.v1', JSON.stringify({ epoch: 1, levels: {}, notes: [], seenNotes: [], plays: 0 }));
+  globalThis.window.dispatchEvent(new globalThis.window.StorageEvent('storage', { key: 'flappykitty.save.v1' }));
+  equal(text('#noteCount'), `Открыто 0 из ${CARDS}`, 'после сброса записки снова заперты');
+});
+
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);

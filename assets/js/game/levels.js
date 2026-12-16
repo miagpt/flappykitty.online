@@ -617,9 +617,11 @@ const ENDLESS_HAZARD = {
 /** Параметры бесконечного режима: сложность растёт с каждыми воротами. */
 export function endlessParams(passed, worlds = ENDLESS_THEMES) {
   const k = Math.min(1, passed / 45);
-  const theme = worlds[Math.floor(passed / ENDLESS_STEP) % worlds.length];
+  const pool = Array.isArray(worlds) && worlds.length ? worlds : ENDLESS_THEMES;
+  const theme = pool[Math.floor(passed / ENDLESS_STEP) % pool.length];
   // первые два мира — разминка: сначала пусто, потом только шарики с сердечками; дальше у каждого мира свой обитатель
-  const hazards = passed < ENDLESS_STEP ? [] : passed < ENDLESS_STEP * 2 ? ['balloon'] : [ENDLESS_HAZARD[theme]];
+  const mainHazard = ENDLESS_HAZARD[theme];
+  const hazards = passed < ENDLESS_STEP ? [] : passed < ENDLESS_STEP * 2 ? ['balloon'] : mainHazard ? [mainHazard] : [];
   // в долгом забеге к обитателю добавляются огурцы (кроме мира летучих мышей — там хватает своих)
   if (passed >= ENDLESS_CUCUMBERS_FROM && !hazards.includes('cucumber') && !hazards.includes('bat')) hazards.push('cucumber');
   return {

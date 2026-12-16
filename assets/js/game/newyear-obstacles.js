@@ -22,7 +22,7 @@ export function drawNewYearObstacle(ctx, theme, x, y, h, t) {
   if (theme === 'newyear-lights' || theme === 'newyear-finale') {
     const half = Math.max(15, h.r || 16);
     const isFinale = theme === 'newyear-finale';
-    const warnMax = isFinale ? 0.9 : 0.8;
+    const warnMax = isFinale ? 0.85 : 0.8;
     const strikeMax = isFinale ? 0.5 : 0.42;
     ctx.save();
     if (h.state === 'warn') {

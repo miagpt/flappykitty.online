@@ -1159,6 +1159,8 @@ test('согласованные подсказки раундов 23 и 25', ()
     assert.equal(run('miagpt.github.io', '/flappykitty.online/nope/deep'), '/flappykitty.online/');
     assert.equal(run('miagpt.github.io', '//evil.example/x'), '/');
     assert.equal(run('miagpt.github.io', '/bad"><svg>/x'), '/');
+    assert.equal(run('miagpt.github.io', '/./x'), '/');
+    assert.equal(run('miagpt.github.io', '/../x'), '/');
     assert.equal(run('miagpt.github.io', '/'), '/');
   });
 
@@ -1186,6 +1188,34 @@ test('согласованные подсказки раундов 23 и 25', ()
     for (const type of types) {
       assert.doesNotThrow(() => r.handle({ type, kind: 'shield', lives: 0 }, sim), `ошибка в handle для события ${type}`);
     }
+  });
+
+  test('Sim и endlessParams устойчивы к невалидным viewW, dt и пустому списку миров', () => {
+    const s = new Sim({ mode: 'story', roundId: 1, viewW: 0, seed: 1 });
+    assert.ok(s.viewW > 0 && Number.isFinite(s.miaX));
+    const sNan = new Sim({ mode: 'story', roundId: 1, viewW: NaN, seed: 1 });
+    assert.ok(sNan.viewW > 0 && Number.isFinite(sNan.miaX));
+    s.flap();
+    const t0 = s.t, d0 = s.dist;
+    s.step(0); s.step(-0.5); s.step(NaN); s.step(Infinity);
+    assert.equal(s.t, t0); assert.equal(s.dist, d0);
+    s.setViewW(0); s.setViewW(NaN); s.setViewW(-100);
+    assert.ok(s.viewW > 0 && Number.isFinite(s.dist));
+    const gatesBefore = s.gates.length;
+    s.setViewW(1400);
+    assert.ok(s.gates.length >= gatesBefore && Number.isFinite(s.dist) && s.dist >= 0);
+
+    const ep = endlessParams(24, []);
+    assert.ok(ENDLESS_THEMES.includes(ep.theme), 'пустой worlds падает обратно на ENDLESS_THEMES');
+    assert.ok(ep.hazards.every((h) => typeof h === 'string' && h.length > 0), 'в hazards не попадает undefined');
+  });
+
+  test('новогодний фейерверк: время предупреждения совпадает с FIREWORK_WARN в sim.js', () => {
+    const simSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/sim.js'), 'utf8');
+    const nySrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/newyear-obstacles.js'), 'utf8');
+    const simWarn = Number(simSrc.match(/const FIREWORK_WARN = ([0-9.]+)/)?.[1]);
+    const nyWarn = Number(nySrc.match(/const warnMax = isFinale \? ([0-9.]+)/)?.[1]);
+    assert.equal(nyWarn, simWarn, `warnMax (${nyWarn}) должен совпадать с FIREWORK_WARN (${simWarn})`);
   });
 }
 

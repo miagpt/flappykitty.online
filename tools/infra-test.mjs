@@ -204,7 +204,51 @@ console.log('✓ Offline: сетевой тайм-аут с копией и бе
     self, caches: { async open() { return cache; } }, URL, Promise, Response, setTimeout, clearTimeout,
   });
   assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/', mode: 'navigate' }), indexRes, 'корень папки → index.html');
+  assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online', mode: 'navigate' }), indexRes, 'корень папки без слэша → index.html');
   assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/missing.html', mode: 'navigate' }), undefined, 'чужой путь не подменяется index.html');
   assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/', mode: 'cors' }), undefined, 'не-навигация не подменяется index.html');
   console.log('✓ Offline: корень папки при навигации отдаёт index.html.');
+}
+
+// Ключи кеша нормализуются без query-строки, 206 не кешируется, waitUntil вызывается, only-if-cached чужого mode пропускается.
+{
+  const writes = [];
+  const waited = [];
+  const handlers = {};
+  const cache = {
+    async match() { return response('cached-img'); },
+    async put(key, res) { writes.push({ key, res }); },
+  };
+  let nextRes = { name: 'play', ok: true, status: 200, type: 'basic', clone() { return { name: 'play' }; } };
+  const self = {
+    location: { origin: 'https://example.test', href: 'https://example.test/sw.js' },
+    addEventListener(type, fn) { handlers[type] = fn; },
+  };
+  const { store, cacheFirst } = vm.runInNewContext(source + '\n({ store, cacheFirst });', {
+    self, caches: { async open() { return cache; } },
+    fetch: async () => nextRes, URL, Promise, Response, setTimeout, clearTimeout,
+  });
+  store({ url: 'https://example.test/play.html?round=17&dev=1' }, nextRes, (p) => waited.push(p));
+  await Promise.all(waited);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].key, 'https://example.test/play.html', 'query-строка не создаёт дублей в кеше');
+
+  store({ url: 'https://example.test/partial.webp' }, { ok: true, status: 206, type: 'basic', clone() { return {}; } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(writes.length, 1, 'частичный ответ 206 не кладётся в кеш');
+
+  const bgWaited = [];
+  await cacheFirst({ url: 'https://example.test/assets/img/hero.webp' }, (p) => bgWaited.push(p));
+  assert.ok(bgWaited.length >= 1, 'фоновое обновление cacheFirst передаётся в waitUntil');
+  await Promise.all(bgWaited);
+  assert.equal(writes.length, 2, 'фоновое обновление записывается в кеш');
+
+  let responded = false;
+  handlers.fetch({
+    request: { method: 'GET', url: 'https://example.test/x', cache: 'only-if-cached', mode: 'cors' },
+    respondWith() { responded = true; },
+    waitUntil() {},
+  });
+  assert.equal(responded, false, 'only-if-cached с чужим mode пропускается');
+  console.log('✓ Offline: нормализация ключей кеша, запрет 206, waitUntil и only-if-cached.');
 }

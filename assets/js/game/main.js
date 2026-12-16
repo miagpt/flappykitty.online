@@ -105,7 +105,11 @@ async function boot() {
   try {
     await applySkin(d.skin);
   } catch (e) {
-    await applySkin('super');
+    try {
+      await applySkin('super');
+    } catch (e2) {
+      // даже если картинки не загрузились, игра не должна зависнуть на экране загрузки
+    }
   }
   if (document.fonts && document.fonts.ready) {
     await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
@@ -1243,6 +1247,10 @@ function bind() {
 
   // вкладку закрыли посреди полёта — собранные сердечки всё равно остаются
   window.addEventListener('pagehide', bankHearts);
+  // возврат кнопкой «Назад» из bfcache Safari: прогресс или звук могли измениться на других страницах
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload();
+  });
 
   // изменение сохранения в другой вкладке: обновляем спокойные экраны, не сбивая активный полёт или записку
   window.addEventListener('storage', (e) => {

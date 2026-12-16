@@ -5,12 +5,10 @@
    Для проверки текстов есть адрес love.html?peek=1 — он показывает всё сразу. */
 
 import { CONFIG, setSignature } from './config.js';
-import { save } from './storage.js';
+import { SAVE_KEY, save } from './storage.js';
 import { LEVELS, ROUNDS, roundsOf } from './game/levels.js';
 
 const peek = new URLSearchParams(location.search).has('peek');
-const opened = new Set(save.data.notes);
-const isOpen = (round) => peek || opened.has(round);
 const roundBy = (id) => ROUNDS.find((r) => r.id === id);
 // финалы называются по имени из config.js — так же, как в игре
 const roundName = (id) => {
@@ -94,46 +92,60 @@ function letterCard(letter, label, open, lastRound) {
 
 const letters = CONFIG.letters || [];
 const box = document.getElementById('notes');
-let got = 0;
+const noteCountEl = document.getElementById('noteCount');
 
-LEVELS.forEach((level) => {
-  const rounds = roundsOf(level.id);
-  const last = rounds[rounds.length - 1];
-  const notes = CONFIG.notes.filter((n) => rounds.some((r) => r.id === n.round));
-  const letter = letters.find((l) => l.level === level.id);
-  const openNotes = notes.filter((n) => isOpen(n.round)).length;
-  const letterOpen = !!letter && isOpen(last.id);
-  got += openNotes + (letterOpen ? 1 : 0);
+function renderNotes() {
+  const opened = new Set(save.data.notes);
+  const isOpen = (round) => peek || opened.has(round);
+  const frag = document.createDocumentFragment();
+  let got = 0;
 
-  const sec = el('section', 'notebook');
-  sec.dataset.level = level.id;
-  sec.setAttribute('aria-label', `Уровень ${level.id}. ${level.name}`);
-  const head = el('header', 'notebook__head');
-  head.append(el('p', 'eyebrow', `Уровень ${level.id}`));
-  head.append(el('h2', '', level.name));
-  head.append(el('p', 'notebook__about', `${level.about}. Записок открыто: ${openNotes} из ${notes.length}.`));
-  sec.append(head);
+  LEVELS.forEach((level) => {
+    const rounds = roundsOf(level.id);
+    const last = rounds[rounds.length - 1];
+    const notes = CONFIG.notes.filter((n) => rounds.some((r) => r.id === n.round));
+    const letter = letters.find((l) => l.level === level.id);
+    const openNotes = notes.filter((n) => isOpen(n.round)).length;
+    const letterOpen = !!letter && isOpen(last.id);
+    got += openNotes + (letterOpen ? 1 : 0);
 
-  const list = el('ul', 'notes');
-  notes.forEach((note) => {
-    const li = el('li');
-    li.append(isOpen(note.round) ? openNote(note) : lockedNote(note));
-    list.append(li);
+    const sec = el('section', 'notebook');
+    sec.dataset.level = level.id;
+    sec.setAttribute('aria-label', `Уровень ${level.id}. ${level.name}`);
+    const head = el('header', 'notebook__head');
+    head.append(el('p', 'eyebrow', `Уровень ${level.id}`));
+    head.append(el('h2', '', level.name));
+    head.append(el('p', 'notebook__about', `${level.about}. Записок открыто: ${openNotes} из ${notes.length}.`));
+    sec.append(head);
+
+    const list = el('ul', 'notes');
+    notes.forEach((note) => {
+      const li = el('li');
+      li.append(isOpen(note.round) ? openNote(note) : lockedNote(note));
+      list.append(li);
+    });
+    sec.append(list);
+
+    // письмо — отдельно, под записками своего уровня: так видно, что оно не от Мии, а «переданное»
+    if (letter) {
+      const wrap = el('div', 'notebook__letter');
+      const label = letters.length > 1 ? `Письмо № ${letters.indexOf(letter) + 1} из ${letters.length}` : 'Письмо';
+      wrap.append(letterCard(letter, label, letterOpen, last));
+      sec.append(wrap);
+    }
+    frag.append(sec);
   });
-  sec.append(list);
 
-  // письмо — отдельно, под записками своего уровня: так видно, что оно не от Мии, а «переданное»
-  if (letter) {
-    const wrap = el('div', 'notebook__letter');
-    const label = letters.length > 1 ? `Письмо № ${letters.indexOf(letter) + 1} из ${letters.length}` : 'Письмо';
-    wrap.append(letterCard(letter, label, letterOpen, last));
-    sec.append(wrap);
-  }
-  box.append(sec);
+  box.replaceChildren(frag);
+  const total = CONFIG.notes.length + letters.length;
+  noteCountEl.textContent = got === total ? `Открыты все ${total}` : `Открыто ${got} из ${total}`;
+
+  // Всё, что открыто на этой странице, считается прочитанным — метка «новое» в игре гаснет.
+  if (!peek) CONFIG.notes.forEach((n) => opened.has(n.round) && save.markNoteSeen(n.round));
+}
+
+renderNotes();
+// Прогресс могли обновить или сбросить в соседней вкладке; storage.js сбрасывает кеш первым.
+window.addEventListener('storage', (e) => {
+  if (e.key === SAVE_KEY || e.key === null) renderNotes();
 });
-
-const total = CONFIG.notes.length + letters.length;
-document.getElementById('noteCount').textContent = got === total ? `Открыты все ${total}` : `Открыто ${got} из ${total}`;
-
-// Всё, что открыто на этой странице, считается прочитанным — метка «новое» в игре гаснет.
-if (!peek) CONFIG.notes.forEach((n) => opened.has(n.round) && save.markNoteSeen(n.round));

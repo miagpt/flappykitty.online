@@ -127,4 +127,35 @@ assert.equal(arrLevels.totalStars(), 0, 'массив вместо объект�
 for (const bad of [null, undefined, [], 'x', 42]) arrLevels.set(bad);
 assert.equal(arrLevels.data.hearts, 0, 'save.set игнорирует некорректные аргументы вместо TypeError');
 
+// Защита от переполнения, некорректных аргументов completeRound/wearBeachItem и прототипных ключей.
+put(JSON.parse('{"epoch":1,"constructor":"bad","prototype":1,"beach":{"constructor":"x","__proto__":"y"},"levels":{"constructor":{"done":true,"stars":3},"__proto__":{"done":true,"stars":3}},"skins":["super","constructor",""]}'));
+const guard = await fresh();
+assert.equal(guard.wearBeachItem('constructor', null), false, 'wearBeachItem отклоняет ключи прототипа');
+assert.equal(guard.wearBeachItem('__proto__', null), false);
+assert.equal(guard.wearBeachItem('prototype', null), false);
+assert.equal(guard.completeRound(0, 3, 10), false, 'completeRound отклоняет раунд 0');
+assert.equal(guard.completeRound(-1, 3, 10), false);
+assert.equal(guard.data.levels[0], undefined);
+assert.equal(guard.completeRound(1, NaN, -10), true);
+assert.deepEqual({ stars: guard.data.levels[1].stars, hearts: guard.data.levels[1].hearts }, { stars: 0, hearts: 0 });
+guard.completeRound(1, 99, 1e9);
+assert.equal(guard.data.levels[1].stars, 3, 'звёзды ограничены тремя');
+assert.equal(guard.data.levels[1].hearts, 1e9);
+guard.addHearts(Number.MAX_SAFE_INTEGER);
+guard.addHearts(10);
+assert.equal(guard.data.hearts, Number.MAX_SAFE_INTEGER, 'addHearts не выходит за MAX_SAFE_INTEGER');
+assert.equal(guard.data.totalHearts, Number.MAX_SAFE_INTEGER);
+guard.markNoteSeen(0);
+guard.markNoteSeen(NaN);
+assert.deepEqual(guard.data.seenNotes, [], 'markNoteSeen игнорирует некорректные номера');
+guard.unlockSkin('constructor');
+guard.unlockSkin('');
+assert.deepEqual(guard.data.skins, ['super'], 'unlockSkin и read фильтруют опасные и пустые ключи');
+guard.set(JSON.parse('{"__proto__":{"polluted":true},"constructor":"nope"}'));
+assert.equal(({}).polluted, undefined, 'Object.prototype не загрязнён');
+const saved = raw();
+assert.equal(Object.hasOwn(saved, 'constructor'), false, 'constructor не сохраняется в корне JSON');
+assert.equal(Object.hasOwn(saved.beach, 'constructor'), false, 'constructor не сохраняется в beach');
+assert.equal(Object.hasOwn(saved.levels, 'constructor'), false, 'constructor не сохраняется в levels');
+
 console.log('✓ Сохранения: атомарные покупки, валидация, будущие поля, memory-only и общий сброс.');

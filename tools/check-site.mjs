@@ -409,6 +409,25 @@ if (exists('sw.js')) {
   }
 }
 
+/* ---------- HTML-идентификаторы и внутренние ссылки SVG/ARIA ---------- */
+
+for (const page of pages) {
+  const html = read(page).replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  const ids = new Set();
+  for (const m of html.matchAll(/\bid="([^"]+)"/g)) {
+    if (ids.has(m[1])) err(page, `дублируется id="${m[1]}"`);
+    ids.add(m[1]);
+  }
+  for (const m of html.matchAll(/<use\b[^>]*\b(?:href|xlink:href)="#([^"]+)"/g)) {
+    if (!ids.has(m[1])) err(page, `SVG <use> ссылается на отсутствующий #${m[1]}`);
+  }
+  for (const m of html.matchAll(/\b(?:for|aria-labelledby|aria-describedby)="([^"]+)"/g)) {
+    for (const ref of m[1].trim().split(/\s+/)) {
+      if (ref && !ids.has(ref)) err(page, `атрибут ссылается на отсутствующий #${ref}`);
+    }
+  }
+}
+
 /* ---------- манифест ---------- */
 
 try {
