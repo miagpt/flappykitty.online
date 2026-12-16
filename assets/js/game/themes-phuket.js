@@ -7,6 +7,7 @@ import { WORLD } from './levels.js';
 
 const G = WORLD.GROUND;
 const TAU = Math.PI * 2;
+const mod = (n, m) => ((n % m) + m) % m;
 
 const hash = (n) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -166,8 +167,8 @@ function longtail(ctx, x, y, len) {
 
 /** Известняковая скала, как на Пхи-Пхи. */
 function karst(ctx, x, baseY, w, h, tone = 0) {
-  const dark = ['#7E8A80', '#6E7F7B', '#8C857A'][tone % 3];
-  const light = ['#AEB8A2', '#9FB2A6', '#BCB29E'][tone % 3];
+  const dark = ['#7E8A80', '#6E7F7B', '#8C857A'][mod(tone, 3)];
+  const light = ['#AEB8A2', '#9FB2A6', '#BCB29E'][mod(tone, 3)];
   ctx.fillStyle = dark;
   ctx.beginPath();
   ctx.moveTo(x - w * 0.5, baseY);
@@ -191,7 +192,7 @@ function karst(ctx, x, baseY, w, h, tone = 0) {
   ctx.fillStyle = 'rgba(86,124,84,.8)';
   for (let k = 0; k < 5; k++) {
     ctx.beginPath();
-    ctx.arc(x - w * 0.1 + hash(x + k) * w * 0.3, baseY - h * (0.82 + hash(k) * 0.12), w * (0.05 + hash(k + 3) * 0.06), 0, TAU);
+    ctx.arc(x - w * 0.1 + hash(tone * 17 + k) * w * 0.3, baseY - h * (0.82 + hash(k) * 0.12), w * (0.05 + hash(k + 3) * 0.06), 0, TAU);
     ctx.fill();
   }
 }
@@ -429,7 +430,7 @@ export const PHUKET_THEMES = {
       }
       // тучи
       tile(W, 0, 0, 300, (x, i) => {
-        ctx.fillStyle = ['rgba(40,52,78,.9)', 'rgba(52,64,92,.85)'][i % 2];
+        ctx.fillStyle = ['rgba(40,52,78,.9)', 'rgba(52,64,92,.85)'][mod(i, 2)];
         ctx.beginPath();
         ctx.ellipse(x + 90, 60 + hash(i) * 70, 130, 46, 0, 0, TAU);
         ctx.ellipse(x + 200, 40 + hash(i + 4) * 60, 90, 34, 0, 0, TAU);
@@ -581,7 +582,7 @@ export const PHUKET_THEMES = {
       // отели и зонты у воды
       tile(W, scroll, 0.1, 210, (x, i) => {
         const h = 120 + hash(i) * 150;
-        ctx.fillStyle = ['rgba(226,240,246,.85)', 'rgba(246,232,224,.85)', 'rgba(214,238,232,.85)'][i % 3];
+        ctx.fillStyle = ['rgba(226,240,246,.85)', 'rgba(246,232,224,.85)', 'rgba(214,238,232,.85)'][mod(i, 3)];
         ctx.fillRect(x + 20, G - 120 - h, 150, h);
         ctx.fillStyle = 'rgba(120,170,190,.45)';
         for (let r = 0; r < Math.floor(h / 40); r++) for (let c = 0; c < 4; c++) ctx.fillRect(x + 34 + c * 34, G - 120 - h + 18 + r * 40, 20, 18);
@@ -829,7 +830,7 @@ export const PHUKET_THEMES = {
     far(ctx, W, scroll) {
       // фасады в китайско-португальском стиле
       tile(W, scroll, 0.1, 170, (x, i) => {
-        shophouse(ctx, x + 6, G - 40, 150, 220 + hash(i) * 90, ['#F2C9A0', '#EFB6A8', '#C9D8C0', '#E8D5A8'][i % 4], ['#3E6A58', '#7A4A50', '#4A5E7A'][i % 3]);
+        shophouse(ctx, x + 6, G - 40, 150, 220 + hash(i) * 90, ['#F2C9A0', '#EFB6A8', '#C9D8C0', '#E8D5A8'][mod(i, 4)], ['#3E6A58', '#7A4A50', '#4A5E7A'][mod(i, 3)]);
       }, 85);
       // гирлянда фонариков
       tile(W, scroll, 0.3, 220, (x, i) => {
@@ -1036,7 +1037,7 @@ export const PHUKET_THEMES = {
     far(ctx, W, scroll) {
       // дальние ряды прилавков
       tile(W, scroll, 0.08, 200, (x, i) => {
-        stall(ctx, x + 10, G - 6, 168, ['#D86A6A', '#C9A05A', '#7FA8B8', '#C88AA8'][i % 4], 'rgba(255,250,238,.9)');
+        stall(ctx, x + 10, G - 6, 168, ['#D86A6A', '#C9A05A', '#7FA8B8', '#C88AA8'][mod(i, 4)], 'rgba(255,250,238,.9)');
       }, 100);
       // гирлянда лампочек над улицей
       tile(W, scroll, 0.3, 240, (x, i) => {

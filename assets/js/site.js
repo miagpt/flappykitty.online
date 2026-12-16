@@ -109,6 +109,7 @@ if (album && box) {
       if (e.target === box) box.close();
     });
     box.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); show(current - 1); }
       if (e.key === 'ArrowRight') { e.preventDefault(); show(current + 1); }
     });
@@ -124,6 +125,7 @@ if (album && box) {
     // Свайп влево и вправо на телефоне.
     let swipe = null;
     box.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target instanceof Element && e.target.closest('button')) return;
       if (swipe !== null && e.pointerId !== swipe.id) { swipe = null; return; }
       swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };

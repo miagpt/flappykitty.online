@@ -176,7 +176,7 @@ function go(name) {
   if (name === 'wardrobe') renderSkins();
   if (musicStarted) {
     if (name === 'pause') sound.stopMusic();
-    else sound.startMusic();
+    else if (!document.hidden) sound.startMusic();
   }
   const scr = $(`.screen[data-name="${name}"]`);
   if (scr) scr.scrollTop = 0; // окно выше экрана (телефон боком) каждый раз открывается с начала, а не там, где его бросили
@@ -322,6 +322,8 @@ function attract() {
   sim = new Sim({ mode: 'story', roundId: next, viewW: renderer.viewW, seed: 7 });
   sim.gates = [];
   sim.items = [];
+  sim.hazards = [];
+  sim.emitters = [];
   sim.finishX = null;
   sim.attract = true;
   placeMenuMia();
@@ -1288,6 +1290,7 @@ function bind() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (screen === 'play') pause();
+      if (sim && sim.status === 'won' && !sim.wonHandled) showWin();
       bankHearts();
       sound.stopMusic(true); // перед suspend нельзя оставлять незавершённое затухание
       sound.sleep();

@@ -45,7 +45,7 @@ export function drawNewYearObstacle(ctx, theme, x, y, h, t) {
       return;
     }
     // Активный удар: вертикальный луч сверху до y (совпадает с проверкой m.y < h.y).
-    const life = Math.max(0.15, Math.min(1, (h.timer || strikeMax) / strikeMax));
+    const life = Math.max(0.15, Math.min(1, (h.timer ?? strikeMax) / strikeMax));
     ctx.fillStyle = `rgba(255,232,140,${0.32 * life})`;
     ctx.fillRect(x - half, -90, half * 2, y + 90);
     ctx.strokeStyle = `rgba(255,248,204,${0.95 * life})`;

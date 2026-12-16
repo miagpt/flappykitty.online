@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-18'; // волна 2 аудита: гармония heart/streak в миноре, WakeLock/storage/ввод, makeSticker
+const VERSION = 'fk-19'; // волна 3 аудита: mod() для i<0 в темах, karst hash, контраст иконки покупки, attract(), sleep/won
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.

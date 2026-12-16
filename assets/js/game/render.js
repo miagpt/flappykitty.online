@@ -709,8 +709,9 @@ export class Renderer {
   /** Клубок пряжи: не опасен, за него дают два сердечка. */
   yarn(x, y, hue, t) {
     const ctx = this.ctx;
-    const color = BALLOON_COLORS[hue % 4];
-    const edge = ['#B9506E', '#B98A2E', '#4F86B0', '#7E5DB0'][hue % 4];
+    const ci = ((Math.trunc(hue || 0) % 4) + 4) % 4;
+    const color = BALLOON_COLORS[ci];
+    const edge = ['#B9506E', '#B98A2E', '#4F86B0', '#7E5DB0'][ci];
     ctx.save();
     ctx.translate(x, y);
     // хвостик нитки
@@ -1606,7 +1607,7 @@ export class Renderer {
 
   balloon(x, y, hue, t) {
     const ctx = this.ctx;
-    const color = BALLOON_COLORS[hue % 4];
+    const color = BALLOON_COLORS[((Math.trunc(hue || 0) % 4) + 4) % 4];
     ctx.strokeStyle = 'rgba(90,50,70,.5)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1810,21 +1811,23 @@ export class Renderer {
     if (this.beach && Object.values(this.beach).some(Boolean)) {
       const wear = this.wearLayer(st.canvas.width, st.canvas.height);
       const wctx = wear.ctx;
-      wctx.clearRect(0, 0, wear.canvas.width, wear.canvas.height);
-      // Стикер нарисован втрое крупнее мира (px = w · 3), поэтому и координаты вещей — в пикселях картинки.
-      const px = Math.ceil(sk.w * 3);
-      const ppx = Math.ceil(px * 0.04);
-      wctx.save();
-      // в холсте стикера голова Мии стоит в (ppx + ax·px, ppx + ay·hPx)
-      wctx.translate(ppx + sk.ax * px, ppx + sk.ay * (px * st.ratio));
-      wctx.scale(px, px * st.ratio);
-      drawBeachWear(wctx, this.beach, BEACH_ITEMS);
-      wctx.restore();
-      // остаётся только то, что попало на силуэт
-      wctx.globalCompositeOperation = 'destination-in';
-      wctx.drawImage(st.canvas, 0, 0);
-      wctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(wear.canvas, -sk.ax * w - padW, -sk.ay * h - padW, w + padW * 2, h + padW * 2);
+      if (wctx) {
+        wctx.clearRect(0, 0, wear.canvas.width, wear.canvas.height);
+        // Стикер нарисован втрое крупнее мира (px = w · 3), поэтому и координаты вещей — в пикселях картинки.
+        const px = Math.ceil(sk.w * 3);
+        const ppx = Math.ceil(px * 0.04);
+        wctx.save();
+        // в холсте стикера голова Мии стоит в (ppx + ax·px, ppx + ay·hPx)
+        wctx.translate(ppx + sk.ax * px, ppx + sk.ay * (px * st.ratio));
+        wctx.scale(px, px * st.ratio);
+        drawBeachWear(wctx, this.beach, BEACH_ITEMS);
+        wctx.restore();
+        // остаётся только то, что попало на силуэт
+        wctx.globalCompositeOperation = 'destination-in';
+        wctx.drawImage(st.canvas, 0, 0);
+        wctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(wear.canvas, -sk.ax * w - padW, -sk.ay * h - padW, w + padW * 2, h + padW * 2);
+      }
     }
 
     if (sim.shield) {
@@ -2527,6 +2530,7 @@ function makeSticker(img, worldW) {
   c.width = px + pad * 2;
   c.height = h + pad * 2;
   const x = c.getContext('2d');
+  if (!x) return null;
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU;
     x.drawImage(img, pad + Math.cos(a) * pad * 0.85, pad + Math.sin(a) * pad * 0.85, px, h);

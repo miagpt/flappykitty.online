@@ -934,6 +934,21 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     assert.ok(unknownThemes.has('constructor'), 'constructor не должен считаться известной темой');
     s.emitSound('heart', { streak: 1 });
     unknownThemes.delete('constructor');
+
+    // В режиме sleep() ни музыка, ни SFX не запускаются; startMusic(theme) валидирует тему.
+    let oscCount = 0;
+    ctx.createOscillator = () => { oscCount++; return { type: 'sine', frequency: param(), connect(n) { return n; }, disconnect() {}, start() {}, stop() {} }; };
+    ctx.suspend = async () => {};
+    ctx.resume = async () => {};
+    s.sleep();
+    s.startMusic('constructor');
+    assert.ok(unknownThemes.has('constructor'), 'startMusic проверяет тему через setTheme');
+    assert.equal(s.musicOn, false, 'startMusic не запускает планировщик в sleep()');
+    s.lastPlayed.clear();
+    s.emitSound('flap', {});
+    assert.equal(oscCount, 0, 'emitSound не ставит ноты в sleep()');
+    s.wake();
+    unknownThemes.delete('constructor');
   });
   test('все звуки, которые зовёт игра, есть в audio.js', () => {
     const src = fs.readFileSync(path.join(ROOT, 'assets/js/game/audio.js'), 'utf8');
@@ -1310,6 +1325,85 @@ test('согласованные подсказки раундов 23 и 25', ()
     assert.equal(r.sticker, null, 'пустая картинка не даёт NaN-стикер');
     drawNewYearObstacle(ctx, 'newyear-ornaments', 100, 200, { hue: 9, phase: 0 }, 0);
     drawNewYearObstacle(ctx, 'newyear-ornaments', 100, 200, { hue: -3, phase: 0 }, 0);
+    r.balloon(100, 100, undefined, 0);
+    r.balloon(100, 100, -5, 0);
+    r.yarn(100, 100, undefined, 0);
+    r.yarn(100, 100, -2, 0);
+    // Сбой getContext('2d') в оффскрин-холсте не роняет makeSticker.
+    const prevDoc = globalThis.document;
+    globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => null }) };
+    try {
+      r.setSkin(SKINS[0], { naturalWidth: 100, naturalHeight: 100 });
+      assert.equal(r.sticker, null, 'makeSticker возвращает null при getContext === null');
+    } finally {
+      globalThis.document = prevDoc;
+    }
+  });
+
+  test('все темы при scroll=0 не дают undefined в fillStyle/fillText, а karst стабилен при скролле', () => {
+    const grad = () => ({ addColorStop() {} });
+    const makeCtx = () => {
+      let depth = 0;
+      const arcs = [];
+      const proxy = new Proxy({ fillStyle: '#000', strokeStyle: '#000', globalAlpha: 1, font: '12px sans-serif' }, {
+        set(t, k, v) {
+          if ((k === 'fillStyle' || k === 'strokeStyle') && (v == null || (typeof v === 'string' && v.includes('undefined')))) {
+            assert.fail(`${k}=${v}`);
+          }
+          t[k] = v; return true;
+        },
+        get(t, k) {
+          if (k === '__depth') return depth;
+          if (k === '__arcs') return arcs;
+          if (k === 'save') return () => { depth++; };
+          if (k === 'restore') return () => { depth--; assert.ok(depth >= 0, 'лишний restore()'); };
+          if (k === 'fillText' || k === 'strokeText') return (txt) => assert.ok(txt != null && !String(txt).includes('undefined'), `${k}(${txt})`);
+          if (k === 'arc') return (...a) => { arcs.push(a); assert.ok(Number.isFinite(a[2]) && a[2] >= 0, `bad arc r=${a[2]}`); };
+          if (k === 'createLinearGradient' || k === 'createRadialGradient') return grad;
+          if (k === 'measureText') return () => ({ width: 30 });
+          return k in t ? t[k] : () => {};
+        },
+      });
+      return proxy;
+    };
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: makeCtx }) };
+    globalThis.window = { devicePixelRatio: 1 };
+    try {
+      for (const theme of Object.keys(THEMES)) {
+        const ctx = makeCtx();
+        const r = new Renderer({ getContext: () => ctx, width: 390, height: 844, clientWidth: 390, clientHeight: 844, style: {} });
+        r.resize();
+        const s = new Sim({ mode: 'story', roundId: 1, viewW: r.viewW, seed: 42 });
+        s.theme = theme; s.scroll = 0; s.dist = 0; s.status = 'playing';
+        s.gates = [{ idx: 0, x: 260, w: 68, gap: 200, baseY: 320, gapY: 320, amp: 0, phase: 0, freq: 1, passed: false, theme }];
+        r.draw(s, 0.016);
+        assert.equal(ctx.__depth, 0, `${theme}: незакрытый save()`);
+      }
+      // Кусты на скалах Пхи-Пхи в longtail не должны смещаться при изменении scroll (помимо самого сдвига тайла).
+      const c1 = makeCtx(); const c2 = makeCtx();
+      THEMES.longtail.far(c1, 400, 1000, 0, 0);
+      THEMES.longtail.far(c2, 400, 1001, 0, 0);
+      assert.equal(c1.__arcs.length, c2.__arcs.length);
+      for (let i = 0; i < c1.__arcs.length; i++) {
+        const dx = Math.abs(c1.__arcs[i][0] - c2.__arcs[i][0]);
+        assert.ok(dx <= 1, `longtail arc[${i}] прыгнул на ${dx.toFixed(2)} px при scroll +1`);
+      }
+    } finally {
+      globalThis.document = prevDoc;
+      globalThis.window = prevWin;
+    }
+  });
+
+  test('Sim.setViewW не уводит dist в отрицательный ноль из-за IEEE-754 ни на одном из 40 раундов', () => {
+    for (const rd of ROUNDS) {
+      const s = new Sim({ mode: 'story', roundId: rd.id, viewW: 280, seed: rd.id });
+      s.flap();
+      for (let i = 0; i < 30; i++) { s.inv = 1; s.step(1 / 60); }
+      s.setViewW(1920);
+      assert.ok(s.dist >= 0 && Number.isFinite(s.dist), `round ${rd.id}: dist=${s.dist}`);
+    }
   });
 }
 
