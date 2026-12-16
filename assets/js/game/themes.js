@@ -2424,3 +2424,49 @@ export const THEMES = {
   /* ---------- Глава 3. Однажды в Пхукете: миры лежат в themes-phuket.js ---------- */
   ...PHUKET_THEMES,
 };
+
+// Десять самостоятельных новогодних сцен с зимним рельефом и индивидуальными палитрами.
+const winterTheme = THEMES.winter;
+for (const [key, name, hud, top, middle, accent] of [['newyear-bags', 'Пакеты с покупками', '#F9E7D8', '#F9E7D8', '#FFF8EB', '#D6E7E5'], ['newyear-treebox', 'Ёлка приехала', '#D9EAF2', '#D9EAF2', '#F5FAFF', '#CCE1DF'], ['newyear-ornaments', 'Коробка украшений', '#F5DCE5', '#F5DCE5', '#FFF4F4', '#E3D4E8'], ['newyear-snow', 'Снегурочка на дежурстве', '#BFDDF1', '#BFDDF1', '#F3FAFF', '#D1E5F0'], ['newyear-lights', 'Огоньки', '#263A63', '#263A63', '#64739A', '#E9DBB5'], ['newyear-gifts', 'Дед Мороз Мия', '#E7D5C4', '#E7D5C4', '#FFF2E4', '#D8E3D8'], ['newyear-plush', 'Плюшевый привал', '#E8DFF1', '#E8DFF1', '#FFF5F0', '#E3D6E8'], ['newyear-candy', 'Красная смена', '#F3D4D5', '#F3D4D5', '#FFF4E8', '#EAD2C8'], ['newyear-branch', 'Последняя веточка', '#C7DDE7', '#C7DDE7', '#F2F8F7', '#C8DDD8'], ['newyear-finale', 'Новогодняя Ёлка', '#23395C', '#23395C', '#596D91', '#D7E5DB']]) {
+  THEMES[key] = { ...winterTheme, name, hud, sky(ctx, W, VH) { const g = ctx.createLinearGradient(0, 0, 0, G); g.addColorStop(0, top); g.addColorStop(0.68, middle); g.addColorStop(1, '#FFF9F0'); ctx.fillStyle = g; ctx.fillRect(0, -90, W, VH + 90); }, far(ctx, W, scroll) {
+    winterTheme.far(ctx, W, scroll);
+    ctx.save();
+    const step = 190;
+    const start = -((scroll * .22) % step);
+    for (let x = start; x < W + step; x += step) {
+      const y = 215 + (Math.floor((x - start) / step) % 3) * 52;
+      ctx.globalAlpha = .33;
+      ctx.fillStyle = accent;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      if (key === 'newyear-bags') { // пакеты с ручками
+        ctx.beginPath(); ctx.moveTo(x + 12, y + 12); ctx.lineTo(x + 17, y + 48); ctx.lineTo(x + 53, y + 48); ctx.lineTo(x + 58, y + 12); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 35, y + 13, 10, Math.PI, 0); ctx.stroke();
+      } else if (key === 'newyear-treebox') { // коробка, из которой выглядывает ёлка
+        ctx.fillRect(x + 12, y + 24, 48, 32); ctx.fillStyle = '#5A9979';
+        for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + 36, y - 8 + k * 15); ctx.lineTo(x + 51 - k * 5, y + 17 + k * 15); ctx.lineTo(x + 21 + k * 5, y + 17 + k * 15); ctx.fill(); }
+      } else if (key === 'newyear-ornaments') { // гирлянда и подвесные шары
+        ctx.beginPath(); ctx.moveTo(x + 5, y); ctx.quadraticCurveTo(x + 35, y + 32, x + 68, y); ctx.stroke();
+        for (const dx of [17, 35, 54]) { ctx.beginPath(); ctx.moveTo(x + dx, y + 12); ctx.lineTo(x + dx, y + 23); ctx.stroke(); ctx.beginPath(); ctx.arc(x + dx, y + 30, 8, 0, TAU); ctx.fill(); }
+      } else if (key === 'newyear-snow') { // снежинки
+        for (const [dx, dy] of [[20, 13], [51, 37]]) { ctx.beginPath(); ctx.moveTo(x + dx - 10, y + dy); ctx.lineTo(x + dx + 10, y + dy); ctx.moveTo(x + dx, y + dy - 10); ctx.lineTo(x + dx, y + dy + 10); ctx.moveTo(x + dx - 7, y + dy - 7); ctx.lineTo(x + dx + 7, y + dy + 7); ctx.moveTo(x + dx + 7, y + dy - 7); ctx.lineTo(x + dx - 7, y + dy + 7); ctx.stroke(); }
+      } else if (key === 'newyear-lights') { // ночное небо с подвесными лампочками
+        ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.quadraticCurveTo(x + 35, y + 28, x + 68, y); ctx.stroke();
+        for (const dx of [15, 35, 56]) { ctx.beginPath(); ctx.moveTo(x + dx, y + 11); ctx.lineTo(x + dx, y + 20); ctx.stroke(); ctx.beginPath(); ctx.arc(x + dx, y + 27, 5, 0, TAU); ctx.fill(); }
+      } else if (key === 'newyear-gifts') { // аккуратные коробки под ёлкой
+        ctx.fillRect(x + 7, y + 25, 29, 25); ctx.fillRect(x + 39, y + 17, 31, 33); ctx.fillStyle = '#D94D69'; ctx.fillRect(x + 18, y + 25, 6, 25); ctx.fillRect(x + 51, y + 17, 6, 33);
+      } else if (key === 'newyear-plush') { // плюшевые зверушки
+        for (const dx of [22, 52]) { ctx.beginPath(); ctx.arc(x + dx, y + 28, 16, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(x + dx - 11, y + 15, 6, 0, TAU); ctx.arc(x + dx + 11, y + 15, 6, 0, TAU); ctx.fill(); }
+      } else if (key === 'newyear-candy') { // карамельные трости
+        ctx.strokeStyle = '#D94D69'; ctx.beginPath(); ctx.moveTo(x + 20, y + 48); ctx.lineTo(x + 20, y + 13); ctx.quadraticCurveTo(x + 20, y - 1, x + 36, y + 4); ctx.stroke();
+        ctx.strokeStyle = '#F8F1DF'; ctx.beginPath(); ctx.moveTo(x + 49, y + 48); ctx.lineTo(x + 49, y + 17); ctx.stroke();
+      } else if (key === 'newyear-branch') { // ёлочные лапы и шишки
+        ctx.fillStyle = '#4D8B68'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + 35, y + 2 + k * 16); ctx.lineTo(x + 66 - k * 8, y + 34 + k * 10); ctx.lineTo(x + 4 + k * 8, y + 34 + k * 10); ctx.fill(); }
+      } else { // праздничная ёлка и звезда в финале
+        ctx.fillStyle = '#4D8B68'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x + 35, y + k * 15); ctx.lineTo(x + 59 - k * 7, y + 29 + k * 15); ctx.lineTo(x + 11 + k * 7, y + 29 + k * 15); ctx.fill(); }
+        ctx.fillStyle = '#FFE47A'; ctx.beginPath(); ctx.arc(x + 35, y - 4, 5, 0, TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+  } };
+}

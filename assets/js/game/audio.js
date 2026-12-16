@@ -9,6 +9,10 @@ const ROOTS = {
   airport: 5, typhoon: -4, runway: 7, patong: 2, longtail: 9, karon: 0, oldtown: -2,
   nightmarket: -1, bigbuddha: 7, promthep: 4,
   letter3: 1, // музыка третьего письма
+  letter4: 6, // новогоднее письмо
+  'newyear-bags': 0, 'newyear-treebox': 2, 'newyear-ornaments': 5, 'newyear-snow': 7,
+  'newyear-lights': -3, 'newyear-gifts': 3, 'newyear-plush': 9, 'newyear-candy': 5,
+  'newyear-branch': -2, 'newyear-finale': 6,
 };
 // Характер музыки по мирам. Чего нет в таблице — играет как «шкатулка» по умолчанию (100 ударов, мажор).
 //   bpm — темп; minor — минорный круг аккордов; high — на сколько полутонов поднят перебор;
@@ -48,6 +52,7 @@ const STYLE = {
   bigbuddha: { bpm: 84, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 0.8, wave: 'triangle' }, // ветер и простор
   promthep: { bpm: 72, high: 12, arp: [0, 2, 1, 2, 0, 2, 1, 2], len: 1, wave: 'sine' }, // рассвет
   letter3: { bpm: 68, high: 12, arp: [0, 1, 2, 1, 0, 2, 1, 2], len: 1.2, wave: 'sine' }, // третье письмо
+  letter4: { bpm: 74, high: 12, arp: [0, 2, 1, 2, 0, 1, 2, 1], len: 0.95, wave: 'sine' }, // новогоднее письмо
 };
 // аккорды в полутонах от тоники: I – V – vi – IV (а ночью vi – IV – I – V)
 const PROG = {

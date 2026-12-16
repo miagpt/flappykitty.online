@@ -4,6 +4,7 @@ import { WORLD, POWERUPS } from './levels.js';
 import { THEMES, hash, heartPath, rr } from './themes.js';
 import { BEACH_ITEMS } from './beach.js';
 import { drawBeachWear } from './beach-layers.js';
+import { drawNewYearObstacle } from './newyear-obstacles.js';
 
 const G = WORLD.GROUND;
 const TAU = Math.PI * 2;
@@ -407,7 +408,8 @@ export class Renderer {
     for (const h of sim.hazards) {
       const x = wx(h.x);
       if (x < -60 || x > W + 60) continue;
-      if (h.type === 'drop') this.drop(x, h.y);
+      if (sim.theme.startsWith('newyear-')) drawNewYearObstacle(this.ctx, sim.theme, x, h.y, h, t);
+      else if (h.type === 'drop') this.drop(x, h.y);
       else if (h.type === 'balloon') this.balloon(x, h.y, h.hue, t);
       else if (h.type === 'cucumber') this.cucumber(x, h.y, t);
       else if (h.type === 'yarn') this.yarn(x, h.y, h.hue, t);

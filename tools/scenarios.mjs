@@ -178,9 +178,9 @@ NAMES.push('финал второго уровня: письмо, дальше �
   equal(text('#introName'), ROUNDS[20].name, 'название первого раунда Пхукета');
 });
 
-NAMES.push('финал игры: третье письмо, «В меню», всё открыто'); await test('финал игры: третье письмо, «В меню», всё открыто', async () => {
+NAMES.push('финал игры: четвёртое письмо, «В меню», всё открыто'); await test('финал игры: четвёртое письмо, «В меню», всё открыто', async () => {
   const fk = await game({ rounds: TOTAL, levels: levelsDone(1, TOTAL - 1), notes: upTo(TOTAL - 1), seenNotes: upTo(TOTAL - 1), plays: 9 });
-  equal(text('#btnPlayLabel'), `Уровень 3 · раунд ${perLevel(3)}`, 'главная кнопка ведёт на финал');
+  equal(text('#btnPlayLabel'), `Уровень 4 · раунд ${perLevel(4)}`, 'главная кнопка ведёт на финал');
   tap(q('#btnPlay'));
   await waitScreen(fk, 'intro');
   equal(text('#introName'), ROUNDS[TOTAL - 1].name, 'название финального раунда');
@@ -188,7 +188,7 @@ NAMES.push('финал игры: третье письмо, «В меню», в�
   await waitScreen(fk, 'play');
   equal(fastForward(fk, 'win').status, 'won', 'финал пройден');
   await waitScreen(fk, 'win');
-  equal(text('#winEyebrow'), `Уровень 3 пройден · ${ROUNDS[TOTAL - 1].name}`, 'строка над победой');
+  equal(text('#winEyebrow'), `Уровень 4 пройден · ${ROUNDS[TOTAL - 1].name}`, 'строка над победой');
   tap(q('#btnNote'));
   await waitScreen(fk, 'note');
   equal(text('#noteNo'), `Записка № ${TOTAL} из ${CONFIG.notes.length}`, 'последняя записка');
@@ -196,14 +196,14 @@ NAMES.push('финал игры: третье письмо, «В меню», в�
   await wait(60);
   tap(q('#envelope'));
   await wait(1500); // конверт раскрывается через 1,25 с
-  equal(fk.sound.theme, 'letter3', 'у третьего письма своя музыка');
-  equal(text('#noteTitle'), CONFIG.letters[2].title, 'заголовок третьего письма');
+  equal(fk.sound.theme, 'letter4', 'у четвёртого письма своя музыка');
+  equal(text('#noteTitle'), CONFIG.letters[3].title, 'заголовок четвёртого письма');
   equal(text('#btnNoteNext'), 'В меню', 'после последнего письма — в меню');
   tap(q('#btnNoteNext'));
   await waitScreen(fk, 'menu');
   equal(text('#btnPlayLabel'), 'Играть снова', 'главная кнопка после финала');
   equal(stored().notes, upTo(TOTAL), 'открыты все записки');
-  assert(!['letter', 'email', 'letter3'].includes(fk.sound.theme), 'в меню обычная музыка');
+  assert(!['letter', 'email', 'letter3', 'letter4'].includes(fk.sound.theme), 'в меню обычная музыка');
   fk.go('levels');
   await wait(40);
   equal(qa('#levelList .tier__letter').map((e) => e.textContent.trim()), LEVELS.map(() => 'Письмо получено'), 'все письма получены');
@@ -332,7 +332,7 @@ NAMES.push('страница записок: у нового гостя запе
   equal(text('#noteCount'), `Открыто 0 из ${CARDS}`, 'счётчик у нового гостя');
   equal(qa('.note--locked').length, CARDS, 'заперто всё');
   equal(qa('.note--locked a').map((a) => a.getAttribute('href')), ['play.html?round=1'], 'кнопка «Пройти раунд» только у первой');
-  equal(qa('#notes .notebook').length, LEVELS.length, 'три уровня на странице');
+  equal(qa('#notes .notebook').length, LEVELS.length, 'четыре уровня на странице');
 });
 
 NAMES.push('страница записок: после второго уровня открыты записки и письма'); await test('страница записок: после второго уровня открыты записки и письма', async () => {
@@ -358,19 +358,19 @@ NAMES.push('страница записок: после второго уров�
     LEVELS.map((l) => ({ level: l.id, title: l.name, notes: perLevel(l.id), letters: 1, label: `Письмо № ${l.id} из ${LEVELS.length}` })),
     'три уровня: записки по раундам и по письму'
   );
-  equal(qa('#notes .notebook').map((b) => b.querySelectorAll('.note--locked').length), [0, 0, perLevel(3) + 1], 'третий уровень заперт целиком');
+  equal(qa('#notes .notebook').map((b) => b.querySelectorAll('.note--locked').length), [0, 0, perLevel(3) + 1, perLevel(4) + 1], 'третий и четвёртый уровни заперты целиком');
 });
 
 NAMES.push('альбом: все фото на месте, у каждого есть подпись'); await test('альбом: все фото на месте, у каждого есть подпись', async () => {
   await openPage('gallery.html');
   await wait(200);
   const photos = qa('.photo');
-  equal(qa('#album .album-section h2').map((h) => h.textContent.trim()), ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде'], 'три раздела');
-  equal(qa('#album .album-section').map((section) => section.querySelectorAll('.photo').length), [11, 11, 11], 'карточки по разделам');
-  equal(qa('.album-bonus').length, 3, 'по бонусу на уровень');
+  equal(qa('#album .album-section h2').map((h) => h.textContent.trim()), ['Путь к Насте', 'Дорога домой', 'Миссия в Тайланде', 'Новогодняя Ёлка'], 'четыре раздела');
+  equal(qa('#album .album-section').map((section) => section.querySelectorAll('.photo').length), [11, 11, 11, 11], 'карточки по разделам');
+  equal(qa('.album-bonus').length, 4, 'по бонусу на уровень');
   assert(qa('.album-bonus .photo').every((p) => p.hidden), 'бонусы закрыты без пройденных уровней');
   const head = text('.page-head .lead');
-  assert(head.startsWith('30 снимков по раундам'), `в заголовке должно быть 30 снимков по раундам, а там: ${head}`);
+  assert(head.startsWith('40 снимков по раундам'), `в заголовке должно быть 40 снимков по раундам, а там: ${head}`);
   for (const p of photos) {
     const img = p.querySelector('img');
     assert(img && img.getAttribute('src') && img.getAttribute('alt') !== null, 'у фото нет картинки или alt');
@@ -427,14 +427,14 @@ NAMES.push('раунд, до которого не дошли, по ссылке
   equal(fk.roundId, 1, 'раунд не подменился');
 });
 
-NAMES.push('?dev=1 открывает третий уровень, бесконечный режим и пляжную полку'); await test('?dev=1 открывает третий уровень, бесконечный режим и пляжную полку', async () => {
+NAMES.push('?dev=1 открывает четыре уровня, бесконечный режим и пляжную полку'); await test('?dev=1 открывает четыре уровня, бесконечный режим и пляжную полку', async () => {
   const fk = await game({ hearts: 10, totalHearts: 10 }, '?dev=1');
   equal(fk.screen, 'menu', 'стартовый экран');
   equal(fk.dev, true, 'режим проверки включён');
   equal(q('#btnEndless').getAttribute('aria-disabled'), 'false', 'кнопка бесконечного режима активна');
   fk.go('levels');
   await wait(60);
-  equal(qa('#levelList .tier').length, 3, 'три уровня');
+  equal(qa('#levelList .tier').length, 4, 'четыре уровня');
   assert(qa('#levelList .tier').every((t) => !t.classList.contains('is-locked')), 'все уровни открыты');
   fk.go('wardrobe');
   await wait(60);
@@ -517,7 +517,7 @@ NAMES.push('битое сохранение в браузере: игра отк
   equal(text('#btnPlayLabel'), 'Играть', 'главная кнопка как у нового игрока');
   fk.go('levels');
   await wait(80);
-  equal(qa('#levelList .tier').length, 3, 'уровни нарисовались');
+  equal(qa('#levelList .tier').length, 4, 'уровни нарисовались');
   const d = stored();
   assert(d && d.hearts === 0, 'испорченная запись заменена чистой');
 });
