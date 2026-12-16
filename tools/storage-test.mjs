@@ -124,4 +124,7 @@ put({ epoch: 1, levels: [{ done: true, stars: 3 }] });
 const arrLevels = await fresh();
 assert.equal(arrLevels.totalStars(), 0, 'массив вместо объекта levels игнорируется');
 
+for (const bad of [null, undefined, [], 'x', 42]) arrLevels.set(bad);
+assert.equal(arrLevels.data.hearts, 0, 'save.set игнорирует некорректные аргументы вместо TypeError');
+
 console.log('✓ Сохранения: атомарные покупки, валидация, будущие поля, memory-only и общий сброс.');

@@ -44,6 +44,8 @@ let attractT = 0;
 let lineNo = 0; // какую реплику Мия скажет следующей
 let bubbleTimer = null;
 let envelopeTimer = null;
+let starTimers = [];
+let skinSeq = 0;
 let wakeLock = null;
 let keyboardInput = false; // способ последнего взаимодействия, а не наличие hover на устройстве
 const motionPreference = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -69,11 +71,19 @@ function loadImage(src) {
   });
 }
 
+function clearStarTimers() {
+  for (const id of starTimers) clearTimeout(id);
+  starTimers = [];
+}
+
 async function applySkin(id) {
+  const seq = ++skinSeq;
   const skin = SKINS.find((s) => s.id === id) || SKINS[0];
   if (!images[skin.id]) images[skin.id] = await loadImage(skin.src);
+  if (seq !== skinSeq) return false;
   renderer.setSkin(skin, images[skin.id]);
   renderer.setBeach(save.data.beach);
+  return true;
 }
 
 async function boot() {
@@ -105,8 +115,9 @@ async function boot() {
   attract();
   // шрифт названия мог догрузиться позже — просвет под ним изменится
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeMenuMia).catch(() => {});
-  // ?round=N — номер раунда подряд, от 1 до 28; ?level=N — то же самое, старое имя (ссылки из прежней версии)
-  const jump = parseInt(params.get('round') || params.get('level'), 10);
+  // ?round=N — номер раунда подряд, от 1 до ROUNDS.length; ?level=N — то же самое, старое имя (ссылки из прежней версии)
+  const rawJump = params.get('round') || params.get('level');
+  const jump = rawJump && /^[1-9]\d*$/.test(rawJump) ? +rawJump : 0;
   if (jump && (DEV || save.isRoundOpen(jump)) && ROUNDS[jump - 1]) startRound(jump);
   else go('menu');
   last = performance.now();
@@ -137,6 +148,7 @@ function go(name) {
   if (name !== 'play') $('#hint').hidden = true;
   if (name !== 'menu') hideBubble();
   if (name !== 'note') closeLetter();
+  if (name !== 'win') clearStarTimers();
   if (name === 'play') {
     keepAwake(true);
     aimHearts(); // счётчик только что появился на экране — запоминаем, куда лететь сердечкам
@@ -532,10 +544,18 @@ function renderSkins() {
     } else if (owned) {
       b.textContent = 'Надеть';
       b.addEventListener('click', async () => {
+        const prev = save.data.skin;
         save.set({ skin: s.id });
-        await applySkin(s.id);
-        sound.play('meow');
-        renderSkins();
+        try {
+          if (await applySkin(s.id)) sound.play('meow');
+        } catch {
+          if (save.data.skin === s.id) {
+            save.set({ skin: prev });
+            toast('Не удалось загрузить облик');
+          }
+        } finally {
+          renderSkins();
+        }
       });
     } else {
       b.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>${s.price}`;
@@ -545,10 +565,19 @@ function renderSkins() {
         hint.textContent = `Не хватает ${s.price - d.hearts}`;
       }
       b.addEventListener('click', async () => {
+        const prev = save.data.skin;
         if (!save.buySkin(s.id)) return sound.play('nope');
-        await applySkin(s.id);
         sound.play('buy');
-        renderSkins();
+        try {
+          await applySkin(s.id);
+        } catch {
+          if (save.data.skin === s.id) {
+            save.set({ skin: prev });
+            toast('Облик куплен, но картинка не загрузилась');
+          }
+        } finally {
+          renderSkins();
+        }
       });
     }
     li.append(img, name, hint, b);
@@ -890,15 +919,16 @@ function showWin() {
   save.addHearts(bonus);
 
   $('#winEyebrow').textContent = l.finale ? `Уровень ${l.level} пройден · ${roundName(l)}` : `${roundLabel(l)} · ${roundName(l)}`;
+  clearStarTimers();
   const icons = $$('#winStars .icon');
   icons.forEach((el) => el.classList.remove('on'));
   // порядок появления: левая, правая, центральная
   [0, 2, 1].slice(0, stars).forEach((idx, i) => {
-    setTimeout(() => {
+    starTimers.push(setTimeout(() => {
       if (screen !== 'win') return;
       icons[idx].classList.add('on');
       sound.play('star');
-    }, 250 + i * 320);
+    }, 250 + i * 320));
   });
   // Цель и звезда используют один и тот же точный порог; ниже него не округляем вверх.
   const fraction = sim.heartsTotal ? sim.pathHearts / sim.heartsTotal : 1;
@@ -1208,6 +1238,18 @@ function bind() {
 
   // вкладку закрыли посреди полёта — собранные сердечки всё равно остаются
   window.addEventListener('pagehide', bankHearts);
+
+  // изменение сохранения в другой вкладке: обновляем спокойные экраны, не сбивая активный полёт или записку
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'flappykitty.save.v1' && e.key !== null) return;
+    const d = save.data;
+    renderer.setBeach(d.beach);
+    if (screen === 'menu') {
+      refreshMenu();
+      placeMenuMia();
+    } else if (screen === 'levels') renderLevels();
+    else if (screen === 'wardrobe') renderSkins();
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

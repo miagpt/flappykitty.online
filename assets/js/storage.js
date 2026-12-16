@@ -157,6 +157,7 @@ export const save = {
     return read();
   },
   set(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
     Object.assign(read(), patch);
     if (Object.hasOwn(patch, 'beach')) for (const slot of Object.keys(EMPTY_BEACH)) replacedBeachSlots.add(slot);
     write();

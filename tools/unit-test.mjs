@@ -1084,6 +1084,32 @@ test('согласованные подсказки раундов 23 и 25', ()
     assert.equal(run('miagpt.github.io', '/bad"><svg>/x'), '/');
     assert.equal(run('miagpt.github.io', '/'), '/');
   });
+
+  test('plane рисуется носом влево и центрируется на хитбоксе x', () => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_, k) => (...a) => { calls.push([k, ...a]); if (k.startsWith('create')) return { addColorStop() {} }; } });
+    const r = new Renderer({ getContext: () => ctx, width: 400, height: 720, style: {} });
+    r.viewW = 400;
+    r.plane(200, { state: 'fly', y: 180 }, 0);
+    assert.ok(calls.some((c) => c[0] === 'scale' && c[1] === -1 && c[2] === 1), 'борт должен быть отражён носом влево');
+    const shadow = calls.find((c) => c[0] === 'ellipse');
+    assert.ok(shadow && Math.abs(shadow[1] - 200) < 0.01, `тень должна быть по центру x=200, получено ${shadow?.[1]}`);
+    const flipAt = calls.findIndex((c) => c[0] === 'scale' && c[1] === -1 && c[2] === 1);
+    const tr = calls[flipAt - 1];
+    assert.ok(tr && tr[0] === 'translate' && Math.abs(tr[1] - 200) < 0.01 && Math.abs(tr[2] - 180) < 0.01, 'корпус должен центрироваться на (x, h.y)');
+  });
+
+  test('Renderer.handle принимает все события из sim.js без координат и без падений', () => {
+    const simSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/sim.js'), 'utf8');
+    const types = [...new Set([...simSrc.matchAll(/emit\('([^']+)'/g)].map((m) => m[1]))];
+    assert.ok(types.length >= 35, 'в sim.js ожидается полный набор игровых событий');
+    const ctx = new Proxy({}, { get: (_, k) => (...a) => (k.startsWith('create') ? { addColorStop() {} } : undefined) });
+    const r = new Renderer({ getContext: () => ctx, width: 400, height: 720, style: {} });
+    const sim = { dist: 100, miaX: 120, mia: { y: 300 }, theme: 'phuket' };
+    for (const type of types) {
+      assert.doesNotThrow(() => r.handle({ type, kind: 'shield', lives: 0 }, sim), `ошибка в handle для события ${type}`);
+    }
+  });
 }
 
 if (failures.length) {

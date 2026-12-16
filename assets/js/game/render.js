@@ -1869,15 +1869,19 @@ export class Renderer {
     // тень-предупреждение на полосе
     ctx.fillStyle = 'rgba(60,50,60,.18)';
     ctx.beginPath();
-    ctx.ellipse(x + L * 0.2, G - 8, L * 0.42, 12, 0, 0, TAU);
+    ctx.ellipse(x, G - 8, L * 0.42, 12, 0, 0, TAU);
     ctx.fill();
-    // корпус
-    planeShape(ctx, x + L * 0.3, h.y, L, '#F7F9FC', '#DCE3EA', '#FF6B5A');
+    // корпус: борт летит влево, струя остаётся справа — отражаем шаблон носом вперёд и центрируем на хитбоксе
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.scale(-1, 1);
+    planeShape(ctx, 0, 0, L, '#F7F9FC', '#DCE3EA', '#FF6B5A');
+    ctx.restore();
     // мигающий огонёк на крыле
     const blink = Math.sin(t * 12) > 0 ? 0.9 : 0.2;
     ctx.fillStyle = `rgba(255,90,80,${blink})`;
     ctx.beginPath();
-    ctx.arc(x + L * 0.26, h.y - 2, 4, 0, TAU);
+    ctx.arc(x + L * 0.04, h.y - 2, 4, 0, TAU);
     ctx.fill();
     ctx.restore();
   }

@@ -1630,7 +1630,14 @@ for (const ids of [...drawGroups, [0]]) {
       const r = fk.renderer;
       const errors = [];
       fk.freeze(true); // рисуем сами, чтобы игровой цикл не мешал
-      const all = ['start', 'flap', 'heart', 'streak', 'streakEnd', 'near', 'fish', 'pop', 'power', 'powerEnd', 'shieldBreak', 'gate', 'warn', 'wind', 'hit', 'splash', 'clear', 'croak', 'coo', 'windWarn', 'suck', 'steam', 'lightning', 'theme', 'win', 'lose', 'dying', 'нет-такого'];
+      const all = [
+        'start', 'flap', 'heart', 'streak', 'streakEnd', 'near', 'fish', 'pop', 'power', 'powerEnd',
+        'shieldBreak', 'gate', 'warn', 'wind', 'hit', 'splash', 'clear', 'croak', 'coo', 'windWarn',
+        'suck', 'steam', 'lightning', 'theme', 'win', 'lose', 'dying',
+        'planeWarn', 'plane', 'blast', 'drone', 'umbrella', 'jetski', 'monkey', 'jelly', 'rip',
+        'crab', 'fireworks', 'fireworkWarn', 'firework', 'swirl', 'coconut', 'mango', 'mangoSticky',
+        'shell', 'scooter', 'нет-такого',
+      ];
       const run = (label, start) => {
         for (const calm of [false, true]) {
           r.reduceMotion = calm;
