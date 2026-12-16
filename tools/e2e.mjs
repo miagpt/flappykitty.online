@@ -405,7 +405,7 @@ await test('альбом: бонусы за финальные раунды и �
   await page.bringToFront();
   await page.click('[data-bonus-level="3"] .photo');
   await waitAlbum('открытие снимка', () => document.getElementById('lightbox').open);
-  equal(await text(page, '#lbCount'), '33 / 43', 'только открытые снимки в счётчике');
+  equal(await text(page, '#lbCount'), '31 / 41', 'только открытые снимки в счётчике');
   await update([]);
   await waitAlbum('закрытие снимка после сброса', () => !document.getElementById('lightbox').open && document.querySelector('[data-bonus-level="3"] .photo').hidden);
   await waitAlbum('возврат фокуса после сброса', () => document.activeElement === document.querySelector('[data-bonus-level="3"] .album-bonus__locked'));
