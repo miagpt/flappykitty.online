@@ -8,7 +8,7 @@
    сайт работает и в подпапке GitHub Pages, и в корне домена.
    ⚠ Поменял список CORE — увеличь номер в VERSION. */
 
-const VERSION = 'fk-15'; // четвёртый уровень и новогодние кадры
+const VERSION = 'fk-16'; // полный файл бонуса 41 и запасной ответ index.html для корня
 const CACHE = `flappykitty-${VERSION}`;
 
 // Всё, без чего игра не запустится, и страницы сайта, на которые из неё ведут ссылки.
@@ -103,6 +103,7 @@ const CORE = [
   'assets/img/gallery/39-newyear-branch-thumb.webp',
   'assets/img/gallery/40-newyear-finale-thumb.webp',
   'assets/img/gallery/41-newyear-bonus-thumb.webp',
+  'assets/img/gallery/41-newyear-bonus.webp',
 ];
 
 self.addEventListener('install', (event) => {
@@ -141,9 +142,23 @@ function store(request, response) {
   return response;
 }
 
-// play.html?round=3 и play.html — одна и та же страница
+// play.html?round=3 и play.html — одна и та же страница; корень папки без сети отдаёт index.html.
 // Отказ Cache API не должен подвесить ответ или скрыть доступный сетевой ресурс.
-const fromCache = (request) => caches.open(CACHE).then((cache) => cache.match(request, { ignoreSearch: true })).catch(() => undefined);
+const fromCache = (request) =>
+  caches
+    .open(CACHE)
+    .then(async (cache) => {
+      const hit = await cache.match(request, { ignoreSearch: true });
+      if (hit) return hit;
+      if (request && request.mode === 'navigate' && request.url) {
+        const base = self.location.href || `${self.location.origin}/`;
+        if (new URL(request.url).pathname === new URL('./', base).pathname) {
+          return cache.match('index.html', { ignoreSearch: true });
+        }
+      }
+      return undefined;
+    })
+    .catch(() => undefined);
 
 function networkFirst(request) {
   return new Promise((resolve) => {

@@ -153,7 +153,7 @@ function go(name) {
     placeMenuMia(); // после refreshMenu: строка с рекордом меняет высоту блока кнопок
   }
   if (name === 'levels') renderLevels();
-  if (name === 'wardrobe') { renderSkins(); renderBeach(); }
+  if (name === 'wardrobe') renderSkins();
   if (musicStarted) {
     if (name === 'pause') sound.stopMusic();
     else sound.startMusic();
@@ -303,7 +303,7 @@ function attract() {
   sound.setTheme(sim.theme);
 }
 
-/** Экран «Уровни»: три уровня, в первых двух по десять раундов, в третьем десять, в конце каждого — письмо. */
+/** Экран «Уровни»: четыре уровня (в каждом число раундов из LEVELS), в конце каждого — письмо. */
 function renderLevels() {
   const d = save.data;
   const box = $('#levelList');
@@ -1164,7 +1164,8 @@ function bind() {
 
   stage.addEventListener('pointerdown', (e) => {
     sound.unlock();
-    if (screen === 'menu' && sim && sim.attract && !e.target.closest('button, a')) {
+    const onControl = e.target instanceof Element && e.target.closest('button, a');
+    if (screen === 'menu' && sim && sim.attract && !onControl) {
       // тап по Мии в меню: она отзывается
       const c = canvas.getBoundingClientRect();
       const p = renderer.toWorld(e.clientX - c.left, e.clientY - c.top);
@@ -1172,7 +1173,7 @@ function bind() {
       return;
     }
     if (screen !== 'play') return;
-    if (e.target.closest('button, a')) return;
+    if (onControl) return;
     e.preventDefault();
     flap();
   });
@@ -1198,7 +1199,7 @@ function bind() {
         flap();
       } else if (e.code === 'Escape' || e.code === 'KeyP') pause();
     } else if (screen === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) resume();
-    else if (screen === 'intro' && flapKey && !e.target.closest('button, a')) {
+    else if (screen === 'intro' && flapKey && !(e.target instanceof Element && e.target.closest('button, a'))) {
       e.preventDefault();
       sound.play('click');
       beginPlay();
@@ -1293,11 +1294,11 @@ function resize() {
     placeMenuMia();
     sim.mia.y = sim.hoverY;
   } else if (sim.status === 'ready') {
-    // до старта можно безболезненно пересоздать уровень под новый размер
-    // (в бесконечном режиме — с тем же набором миров: без него в забег попали бы ещё закрытые миры второго уровня)
+    // до старта можно безболезненно пересоздать раунд под новый размер
+    // (в бесконечном режиме — с тем же набором миров: без него в забег попали бы ещё закрытые миры)
     const keep = { mode: sim.mode, roundId: sim.round ? sim.round.id : 1, worlds: sim.mode === 'endless' ? endlessWorlds() : null };
     sim = new Sim({ ...keep, viewW: w, seed: Date.now() % 1e9 });
-  } else sim.viewW = w;
+  } else sim.setViewW(w);
 }
 
 /* ---------- цикл ---------- */

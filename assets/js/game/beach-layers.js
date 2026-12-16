@@ -160,7 +160,7 @@ export function drawTrinket(ctx, look, id) {
   } else if (id === 'trinket-krathong') {
     // маленький фонарик на шнурке
     if (look.glow) {
-      const g = ctx.createRadialGradient(0, 0.36, 2, 0, 0.36, 0.3);
+      const g = ctx.createRadialGradient(0, 0.36, 0.02, 0, 0.36, 0.3);
       g.addColorStop(0, 'rgba(255,206,130,.75)');
       g.addColorStop(1, 'rgba(255,206,130,0)');
       ctx.fillStyle = g;

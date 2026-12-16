@@ -113,4 +113,15 @@ assert.equal(stale.data.hearts, 0);
 assert.equal(raw().v, 1);
 assert.deepEqual(raw().beachItems, []);
 
+put({ epoch: 1, hearts: 10, levels: { 0: { done: true, stars: 3 }, '-2': { done: true, stars: 3 }, '': { done: true, stars: 3 }, '01': { done: true, stars: 3 }, 1: { done: true, stars: 2 }, 2: [] } });
+const sanitized = await fresh();
+assert.equal(sanitized.totalStars(), 2, 'неканонические и неположительные ключи раундов игнорируются');
+assert.deepEqual(Object.keys(sanitized.data.levels), ['1']);
+for (const n of [-5, 0, NaN, Infinity, 1.5, '2']) sanitized.addHearts(n);
+assert.equal(sanitized.data.hearts, 10, 'addHearts игнорирует некорректные значения');
+
+put({ epoch: 1, levels: [{ done: true, stars: 3 }] });
+const arrLevels = await fresh();
+assert.equal(arrLevels.totalStars(), 0, 'массив вместо объекта levels игнорируется');
+
 console.log('✓ Сохранения: атомарные покупки, валидация, будущие поля, memory-only и общий сброс.');

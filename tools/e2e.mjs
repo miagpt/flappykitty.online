@@ -1611,7 +1611,7 @@ await test('стресс: музыкальные темы и настроени�
       }
     }
     return errors;
-  }, [...ROUNDS.map((l) => l.theme), 'rainbow', 'letter', 'email', 'letter3', 'нет-такой']);
+  }, [...ROUNDS.map((l) => l.theme), 'rainbow', 'letter', 'email', 'letter3', 'letter4', 'нет-такой']);
   equal(errors, [], 'музыкальные темы');
 });
 

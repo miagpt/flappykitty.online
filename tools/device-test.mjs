@@ -4,15 +4,17 @@
 import assert from 'node:assert/strict';
 import puppeteer, { KnownDevices } from 'puppeteer-core';
 import { createServer } from './serve.mjs';
+import { LEVELS, ROUNDS, roundsOf } from '../assets/js/game/levels.js';
 
 const profiles = [
   { name: 'iPhone 13 · вертикально', device: 'iPhone 13' },
   { name: 'iPhone 13 · горизонтально', device: 'iPhone 13 landscape' },
   { name: 'iPhone 17 · вертикально (профиль Puppeteer)', device: 'iPhone 17' },
   { name: 'iPhone 17 · горизонтально (профиль Puppeteer)', device: 'iPhone 17 landscape' },
-  // Для iPhone 18 готового профиля нет: лишь произвольные размеры, не спецификация устройства.
-  { name: 'iPhone 18 · гипотетическая область 402×874', device: 'iPhone 13', dimensions: [402, 874] },
-  { name: 'iPhone 18 · гипотетическая область 874×402', device: 'iPhone 13 landscape', dimensions: [874, 402] },
+  // В линейке 2026 года вышли iPhone 17e, iPhone 18 Pro, iPhone 18 Pro Max и iPhone Duo.
+  // Готового профиля Puppeteer для них нет: ниже только гипотетическая область, не спецификация устройства.
+  { name: 'iPhone 18 Pro · гипотетическая область 402×874', device: 'iPhone 13', dimensions: [402, 874] },
+  { name: 'iPhone 18 Pro · гипотетическая область 874×402', device: 'iPhone 13 landscape', dimensions: [874, 402] },
   { name: 'iPad Pro 11 · вертикально', device: 'iPad Pro 11' },
   { name: 'iPad Pro 11 · горизонтально', device: 'iPad Pro 11 landscape' },
   // Только предполагаемая рабочая область, а не установленная модель или размер дисплея владельца.
@@ -96,13 +98,16 @@ try {
         assert.ok(geometry.content <= geometry.width + 1, `${file}: горизонтальное переполнение ${JSON.stringify(geometry)}`);
       }
       await navigate('gallery.html', { waitUntil: 'networkidle0' });
-      assert.deepEqual(await page.$$eval('.album-section', (secs) => secs.map((s) => s.querySelectorAll('.photo').length)), [11, 11, 11]);
-      assert.equal(await page.$$eval('.album-bonus .photo[hidden]', (els) => els.length), 3);
+      assert.deepEqual(
+        await page.$$eval('.album-section', (secs) => secs.map((s) => s.querySelectorAll('.photo').length)),
+        LEVELS.map((l) => roundsOf(l.id).length + 1)
+      );
+      assert.equal(await page.$$eval('.album-bonus .photo[hidden]', (els) => els.length), LEVELS.length);
       await tap('.album-section .photo:not([hidden])');
       await page.waitForFunction(() => document.getElementById('lightbox').open);
-      assert.equal(await page.$eval('#lbCount', (e) => e.textContent.trim()), '1 / 30');
+      assert.equal(await page.$eval('#lbCount', (e) => e.textContent.trim()), `1 / ${ROUNDS.length}`);
       await tap('#lbNext');
-      assert.equal(await page.$eval('#lbCount', (e) => e.textContent.trim()), '2 / 30');
+      assert.equal(await page.$eval('#lbCount', (e) => e.textContent.trim()), `2 / ${ROUNDS.length}`);
       await tap('#lbClose');
       await page.waitForFunction(() => !document.getElementById('lightbox').open);
 
@@ -160,7 +165,7 @@ try {
       await checkPanel(page, 'win');
       assert.equal(await page.$eval('#winAlbumBonus', (e) => !e.hidden && e.textContent.trim()), 'Бонус-фото открыто в альбоме.');
       await navigate('gallery.html', { waitUntil: 'networkidle0' });
-      assert.deepEqual(await page.$$eval('.album-bonus .photo', (els) => els.map((e) => !e.hidden)), [true, false, false]);
+      assert.deepEqual(await page.$$eval('.album-bonus .photo', (els) => els.map((e) => !e.hidden)), LEVELS.map((_, i) => i === 0));
 
       // Service worker в локальном защищённом контексте: оболочка доступна без сети после первой загрузки.
       phase = 'повторная загрузка перед offline';

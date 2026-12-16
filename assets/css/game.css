@@ -489,7 +489,7 @@
   top: 17%;
   left: 0;
   right: 0;
-  z-index: 4;
+  z-index: 7;
   font-family: var(--display);
   font-size: clamp(1.75rem, 9cqw, 2.75rem);
   text-align: center;
@@ -517,7 +517,7 @@
   }
 }
 
-/* ---------- уровни: два блока, в каждом десять раундов и письмо ---------- */
+/* ---------- уровни: четыре блока, число раундов задаёт LEVELS, в конце каждого — письмо ---------- */
 
 .tiers {
   display: grid;
@@ -713,6 +713,72 @@
 .level[data-theme='dawn'] .level__art {
   color: #fff;
   background: linear-gradient(160deg, #6b4f9a, #f08fb0 55%, #ffd9a8);
+}
+.level[data-theme='airport'] .level__art {
+  background: linear-gradient(160deg, #f8cfae, #fde4c8 60%, #fff6e6);
+}
+.level[data-theme='typhoon'] .level__art {
+  color: #e8eeff;
+  background: linear-gradient(160deg, #1b2540, #26344f 60%, #3a4a66);
+}
+.level[data-theme='runway'] .level__art {
+  background: linear-gradient(160deg, #8ed2f0, #bee8f8 60%, #f2fbff);
+}
+.level[data-theme='patong'] .level__art {
+  background: linear-gradient(160deg, #5fc0e8, #9bdcf2 60%, #eaf9ff);
+}
+.level[data-theme='longtail'] .level__art {
+  background: linear-gradient(160deg, #7bd2e4, #aee8f2 60%, #ecfbff);
+}
+.level[data-theme='karon'] .level__art {
+  background: linear-gradient(160deg, #6fbfd8, #a9dde6 60%, #e6f2e4);
+}
+.level[data-theme='oldtown'] .level__art {
+  color: #fff0d8;
+  background: linear-gradient(160deg, #2c2a4a, #46406a 60%, #7a5e72);
+}
+.level[data-theme='nightmarket'] .level__art {
+  color: #fff0d8;
+  background: linear-gradient(160deg, #241e38, #3a2c4e 60%, #5e3e52);
+}
+.level[data-theme='bigbuddha'] .level__art {
+  background: linear-gradient(160deg, #9fd0ec, #c8e6f2 60%, #f2f4e8);
+}
+.level[data-theme='promthep'] .level__art {
+  color: #fff3ea;
+  background: linear-gradient(160deg, #3e4e7a, #8a6fa8 60%, #e08fa0);
+}
+.level[data-theme='newyear-bags'] .level__art {
+  background: linear-gradient(160deg, #f9e7d8, #fff8eb 65%, #d6e7e5);
+}
+.level[data-theme='newyear-treebox'] .level__art {
+  background: linear-gradient(160deg, #d9eaf2, #f5faff 65%, #cce1df);
+}
+.level[data-theme='newyear-ornaments'] .level__art {
+  background: linear-gradient(160deg, #f5dce5, #fff4f4 65%, #e3d4e8);
+}
+.level[data-theme='newyear-snow'] .level__art {
+  background: linear-gradient(160deg, #bfddf1, #f3faff 65%, #d1e5f0);
+}
+.level[data-theme='newyear-lights'] .level__art {
+  color: #fff5d8;
+  background: linear-gradient(160deg, #263a63, #425582 60%, #64739a);
+}
+.level[data-theme='newyear-gifts'] .level__art {
+  background: linear-gradient(160deg, #e7d5c4, #fff2e4 65%, #d8e3d8);
+}
+.level[data-theme='newyear-plush'] .level__art {
+  background: linear-gradient(160deg, #e8dff1, #fff5f0 65%, #e3d6e8);
+}
+.level[data-theme='newyear-candy'] .level__art {
+  background: linear-gradient(160deg, #f3d4d5, #fff4e8 65%, #ead2c8);
+}
+.level[data-theme='newyear-branch'] .level__art {
+  background: linear-gradient(160deg, #c7dde7, #f2f8f7 65%, #c8ddd8);
+}
+.level[data-theme='newyear-finale'] .level__art {
+  color: #fff5d8;
+  background: linear-gradient(160deg, #23395c, #3d5278 60%, #596d91);
 }
 .level__body {
   display: grid;
@@ -1702,7 +1768,7 @@
   .screen[data-name='pause'] .panel > .panel__stack {
     grid-row: 1 / span 3;
   }
-  .screen:is([data-name='win'], [data-name='over']) .panel > .panel__stack {
+  .screen[data-name='over'] .panel > .panel__stack {
     grid-row: 1 / span 5;
   }
   .screen:is([data-name='win'], [data-name='lose'], [data-name='over']) .panel__title--script {

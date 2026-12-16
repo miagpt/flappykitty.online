@@ -18,14 +18,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 const walletBox = document.querySelector('[data-wallet-box]');
 if (walletBox) {
-  const d = save.data;
-  // Пока игра ни разу не запускалась, показывать «0 сердечек» незачем.
-  if (d.plays > 0 || d.totalHearts > 0) {
-    walletBox.querySelector('[data-wallet]').textContent = d.hearts;
-    walletBox.hidden = false;
+  const walletValue = walletBox.querySelector('[data-wallet]');
+  const refreshWallet = () => {
+    const d = save.data;
+    // Пока игра ни разу не запускалась, показывать «0 сердечек» незачем.
+    const visible = d.plays > 0 || d.totalHearts > 0;
+    if (visible) walletValue.textContent = d.hearts;
+    walletBox.hidden = !visible;
     // с кошельком в шапке телефона тесно: по этой метке site.css делает кнопку «Играть» и название компактнее
-    document.documentElement.classList.add('has-wallet');
-  }
+    document.documentElement.classList.toggle('has-wallet', visible);
+  };
+  refreshWallet();
+  window.addEventListener('storage', refreshWallet);
 }
 
 /* ---------- альбом ---------- */
@@ -103,19 +107,28 @@ if (album && box) {
       if (e.key === 'ArrowRight') show(current + 1);
     });
     box.addEventListener('close', () => {
+      swipe = null;
       img.removeAttribute('src');
       if (opener && !opener.hidden) opener.focus();
       else opener?.closest('.album-bonus')?.querySelector('.album-bonus__locked')?.focus();
     });
 
     // Свайп влево и вправо на телефоне.
-    let startX = null;
-    box.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+    let swipe = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (e.target instanceof Element && e.target.closest('button')) return;
+      if (swipe !== null && e.pointerId !== swipe.id) { swipe = null; return; }
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    box.addEventListener('pointercancel', (e) => {
+      if (swipe && swipe.id === e.pointerId) swipe = null;
+    });
     box.addEventListener('pointerup', (e) => {
-      if (startX === null) return;
-      const dx = e.clientX - startX;
-      startX = null;
-      if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
+      if (!swipe || swipe.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
     });
   }
 }

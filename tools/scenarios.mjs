@@ -356,7 +356,7 @@ NAMES.push('страница записок: после второго уров�
   equal(
     books,
     LEVELS.map((l) => ({ level: l.id, title: l.name, notes: perLevel(l.id), letters: 1, label: `Письмо № ${l.id} из ${LEVELS.length}` })),
-    'три уровня: записки по раундам и по письму'
+    'уровни: записки по раундам и по письму'
   );
   equal(qa('#notes .notebook').map((b) => b.querySelectorAll('.note--locked').length), [0, 0, perLevel(3) + 1, perLevel(4) + 1], 'третий и четвёртый уровни заперты целиком');
 });
@@ -406,7 +406,7 @@ NAMES.push('ссылка ?round=21 при пройденных двух уров
   equal(fk.screen, 'intro', 'экран вступления раунда');
   equal(fk.roundId, 21, 'стартовал двадцать первый раунд');
   equal(text('#introName'), 'Аэропорт дома', 'название первого раунда третьего уровня');
-  equal(text('#introEyebrow'), eyebrow(21), 'подпись вступления: уровень 3, раунд 1 из 8');
+  equal(text('#introEyebrow'), eyebrow(21), `подпись вступления: уровень 3, раунд 1 из ${perLevel(3)}`);
 });
 
 NAMES.push('старая ссылка ?level=21 работает как ?round=21'); await test('старая ссылка ?level=21 работает как ?round=21', async () => {
@@ -537,6 +537,23 @@ NAMES.push('сохранение из будущей версии не стир�
   const d = stored();
   equal([d.hearts, d.levels[1].stars], [7, 2], 'прогресс из будущей версии сохранён');
   equal(d.superMia, { stage: 2 }, 'незнакомые поля не потеряны');
+});
+
+NAMES.push('вступление: пробел без Element-цели запускает полёт и не падает'); await test('вступление: пробел без Element-цели запускает полёт и не падает', async () => {
+  const fk = await game();
+  fk.startRound(1);
+  await waitScreen(fk, 'intro');
+  globalThis.window.dispatchEvent(new globalThis.window.KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+  await waitScreen(fk, 'play');
+});
+
+NAMES.push('кошелёк в шапке сайта: обновляется при событии storage из другой вкладки'); await test('кошелёк в шапке сайта: обновляется при событии storage из другой вкладки', async () => {
+  const { window } = await openPage('index.html', { save: { plays: 1, hearts: 12, totalHearts: 12 } });
+  await wait(200);
+  equal(window.document.querySelector('[data-wallet]').textContent.trim(), '12', 'начальный кошелёк в шапке');
+  window.localStorage.setItem('flappykitty.save.v1', JSON.stringify({ epoch: 1, plays: 2, hearts: 45, totalHearts: 45 }));
+  window.dispatchEvent(new window.StorageEvent('storage', { key: 'flappykitty.save.v1' }));
+  equal(window.document.querySelector('[data-wallet]').textContent.trim(), '45', 'кошелёк обновляется после события storage');
 });
 
 /* ---------- итог ---------- */
