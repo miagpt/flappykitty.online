@@ -83,10 +83,13 @@ function read() {
   const ids = (v) => (Array.isArray(v) ? Array.from(new Set(v.filter((x) => Number.isInteger(x) && x > 0))) : []);
   const levels = {};
   unknownLevels = {};
-  if (data.levels && typeof data.levels === 'object') {
+  if (data.levels && typeof data.levels === 'object' && !Array.isArray(data.levels)) {
     for (const [id, l] of Object.entries(data.levels)) {
-      if (!Number.isInteger(+id)) { unknownLevels[id] = l; continue; }
-      if (!l || typeof l !== 'object') continue;
+      if (!/^[1-9]\d*$/.test(id)) {
+        if (id && !/^[+-]?\d+$/.test(id.trim())) unknownLevels[id] = l;
+        continue;
+      }
+      if (!l || typeof l !== 'object' || Array.isArray(l)) continue;
       levels[id] = { ...l, done: !!l.done, stars: Math.min(3, count(l.stars)), hearts: count(l.hearts) };
     }
   }
@@ -154,11 +157,13 @@ export const save = {
     return read();
   },
   set(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
     Object.assign(read(), patch);
     if (Object.hasOwn(patch, 'beach')) for (const slot of Object.keys(EMPTY_BEACH)) replacedBeachSlots.add(slot);
     write();
   },
   addHearts(n) {
+    if (!Number.isSafeInteger(n) || n <= 0) return;
     const d = read();
     d.hearts += n;
     d.totalHearts += n;

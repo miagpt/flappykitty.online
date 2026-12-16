@@ -14,7 +14,8 @@
        чем узнаёт про <base>, и запросил бы их по неверному адресу. */
     (function () {
       var root = '/';
-      if (/\.github\.io$/.test(location.hostname)) root = '/' + location.pathname.split('/')[1] + '/';
+      var seg = location.pathname.split('/')[1];
+      if (/\.github\.io$/.test(location.hostname) && seg && /^[A-Za-z0-9._-]+$/.test(seg)) root = '/' + seg + '/';
       document.write(
         '<base href="' + root + '">' +
           '<link rel="icon" href="assets/img/icons/favicon-32.png" sizes="32x32" type="image/png">' +

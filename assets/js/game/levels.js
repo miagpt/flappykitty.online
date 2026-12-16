@@ -48,7 +48,7 @@ export const ROUNDS = [
     name: 'Гостиная',
     tagline: 'Первый полёт',
     story: 'Мия обнаружила, что умеет летать. Когтеточки в шоке.',
-    tip: 'Тап, клик или пробел — взмах крыльев. У Мии три жизни на уровень.',
+    tip: 'Тап, клик или пробел — взмах крыльев. У Мии три жизни на раунд.',
     gates: 10,
     speed: 165,
     gap: 218,
@@ -339,7 +339,7 @@ export const ROUNDS = [
     name: 'Дорога к Насте · рассвет',
     tagline: 'Финал',
     story: 'Всё небо в её честь. Последний, самый длинный перелёт — и второе письмо.',
-    tip: 'Самый длинный перелёт игры. Под светящейся точкой пролетай ниже: в неё бьёт молния.',
+    tip: 'Самый длинный перелёт второго уровня. Под светящейся точкой пролетай ниже: в неё бьёт молния.',
     gates: 44,
     speed: 208,
     gap: 200,
@@ -541,14 +541,14 @@ export const ROUNDS = [
 
   { id: 31, theme: 'newyear-bags', name: 'Пакеты с покупками', tagline: 'Новогоднее приключение', story: 'Пакеты шуршат, хвоя мелькает — Мия летит проверять покупки.', tip: 'Распускающиеся упаковочные ленты тянутся навстречу.', gates: 16, speed: 190, gap: 212, spacing: 306, move: 18, hazards: ['bun'], powerups: ['shield', 'magnet', 'catnip'] },
   { id: 32, theme: 'newyear-treebox', name: 'Ёлка приехала', tagline: 'Новогоднее приключение', story: 'Ёлка приехала в коробке, а инструкция, кажется, потерялась.', tip: 'Из коробок открываются клапаны — обходи их сверху или снизу.', gates: 17, speed: 192, gap: 212, spacing: 306, move: 18, hazards: ['soldier'], powerups: ['shield', 'magnet', 'catnip'] },
-  { id: 33, theme: 'newyear-ornaments', name: 'Коробка украшений', tagline: 'Новогоднее приключение', story: 'Мия следит, чтобы каждый шар блестел как следует.', tip: 'Ёлочные шары качаются на нитях. Лови момент и пролетай между ними.', gates: 18, speed: 194, gap: 212, spacing: 306, move: 18, hazards: ['balloon'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 33, theme: 'newyear-ornaments', name: 'Коробка украшений', tagline: 'Новогоднее приключение', story: 'Мия следит, чтобы каждый шар блестел как следует.', tip: 'Ёлочные шары не ранят — собирай их ради дополнительных сердечек.', gates: 18, speed: 194, gap: 212, spacing: 306, move: 18, hazards: ['balloon'], powerups: ['shield', 'magnet', 'catnip'] },
   { id: 34, theme: 'newyear-snow', name: 'Снегурочка на дежурстве', tagline: 'Новогоднее приключение', story: 'Голубой наряд к лицу, крылья — к делу: пора всё проверить.', tip: 'Снежные вихри меняют траекторию. Не спеши с взмахами.', gates: 19, speed: 196, gap: 212, spacing: 306, move: 18, hazards: ['wind'], powerups: ['shield', 'magnet', 'catnip'] },
-  { id: 35, theme: 'newyear-lights', name: 'Огоньки', tagline: 'Новогоднее приключение', story: 'Вечером зажглись огоньки. Мия считает их на лету.', tip: 'Между огоньками вспыхивают световые барьеры — ищи безопасный промежуток.', gates: 20, speed: 198, gap: 212, spacing: 306, move: 18, hazards: ['lightning'], powerups: ['shield', 'magnet', 'catnip'] },
-  { id: 36, theme: 'newyear-gifts', name: 'Дед Мороз Мия', tagline: 'Новогоднее приключение', story: 'Мия сменила образ и проверяет подарки носом.', tip: 'Падающие подарки отмечают тенью место приземления.', gates: 21, speed: 200, gap: 212, spacing: 306, move: 18, hazards: ['dust'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 35, theme: 'newyear-lights', name: 'Огоньки', tagline: 'Новогоднее приключение', story: 'Вечером зажглись огоньки. Мия считает их на лету.', tip: 'В небе загорается огонёк — сверху до него вспыхнет луч гирлянды. Пролетай ниже.', gates: 20, speed: 198, gap: 212, spacing: 306, move: 18, hazards: ['lightning'], powerups: ['shield', 'magnet', 'catnip'] },
+  { id: 36, theme: 'newyear-gifts', name: 'Дед Мороз Мия', tagline: 'Новогоднее приключение', story: 'Мия сменила образ и проверяет подарки носом.', tip: 'Праздничные подарки летят навстречу — облетай их сверху или снизу.', gates: 21, speed: 200, gap: 212, spacing: 306, move: 18, hazards: ['dust'], powerups: ['shield', 'magnet', 'catnip'] },
   { id: 37, theme: 'newyear-plush', name: 'Плюшевый привал', tagline: 'Новогоднее приключение', story: 'Плюшевые помощники дежурят, а Мия ненадолго отдыхает.', tip: 'Пружинящие плюшевые игрушки подпрыгивают на пути.', gates: 22, speed: 202, gap: 212, spacing: 306, move: 18, hazards: ['frog'], powerups: ['shield', 'magnet', 'catnip'] },
   { id: 38, theme: 'newyear-candy', name: 'Красная смена', tagline: 'Новогоднее приключение', story: 'В красном костюме даже потягивание выглядит убедительно.', tip: 'Карамельные вертушки вращаются и перекрывают разные высоты.', gates: 23, speed: 204, gap: 212, spacing: 306, move: 18, hazards: ['bat'], powerups: ['shield', 'magnet', 'catnip'] },
   { id: 39, theme: 'newyear-branch', name: 'Последняя веточка', tagline: 'Новогоднее приключение', story: 'Последняя веточка должна добраться до ёлки целой.', tip: 'Хвойные ветви сметают путь — пролетай в просвете.', gates: 24, speed: 206, gap: 212, spacing: 306, move: 18, hazards: ['ember'], powerups: ['shield', 'magnet', 'catnip'] },
-  { id: 40, theme: 'newyear-finale', name: 'Ёлка готова', tagline: 'Новогоднее приключение', story: 'Праздник начинается: огоньки зажглись, подарки проверены.', tip: 'От звезды расходится световая волна. Пролетай через безопасный промежуток.', gates: 45, speed: 208, gap: 212, spacing: 306, move: 18, hazards: ['firework'], powerups: ['shield', 'magnet', 'catnip'], finale: true },
+  { id: 40, theme: 'newyear-finale', name: 'Ёлка готова', tagline: 'Новогоднее приключение', story: 'Праздник начинается: огоньки зажглись, подарки проверены.', tip: 'В небе вспыхивает звезда — сверху до неё ударит залп фейерверка. Пролетай ниже.', gates: 45, speed: 208, gap: 212, spacing: 306, move: 18, hazards: ['firework'], powerups: ['shield', 'magnet', 'catnip'], finale: true },
 
 ];
 

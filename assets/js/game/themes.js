@@ -2432,9 +2432,11 @@ for (const [key, name, hud, top, middle, accent] of [['newyear-bags', 'Паке�
     winterTheme.far(ctx, W, scroll);
     ctx.save();
     const step = 190;
-    const start = -((scroll * .22) % step);
-    for (let x = start; x < W + step; x += step) {
-      const y = 215 + (Math.floor((x - start) / step) % 3) * 52;
+    const shift = scroll * .22;
+    const first = Math.floor(shift / step);
+    const start = first * step - shift;
+    for (let i = 0, x = start; x < W + step; i++, x += step) {
+      const y = 215 + (((first + i) % 3) + 3) % 3 * 52;
       ctx.globalAlpha = .33;
       ctx.fillStyle = accent;
       ctx.strokeStyle = accent;

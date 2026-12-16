@@ -4,6 +4,8 @@
 
 import { WORLD, ROUNDS, ENDLESS_THEMES, endlessParams, POWERUPS } from './levels.js';
 
+const PHUKET_THEMES = new Set(ROUNDS.filter((r) => r.level === 3).map((r) => r.theme));
+
 const { H, GROUND, GRAVITY, FLAP, MAX_FALL, RADIUS, GATE_W } = WORLD;
 const FIRST_GATE = 560; // расстояние от Мии до первых ворот
 const FINISH_GAP = 1.2; // финиш стоит в 1.2 шага за последними воротами
@@ -188,6 +190,20 @@ export class Sim {
 
   emit(type, data) {
     this.events.push(data ? { type, ...data } : { type });
+  }
+
+  /** Обновить ширину видимой области; в активном полёте сдвигаем miaX, сохраняя мировую позицию Мии (dist + miaX). */
+  setViewW(viewW) {
+    this.viewW = viewW;
+    if (this.status !== 'playing') return;
+    const target = clamp(viewW * 0.28, 96, 250);
+    // При повороте в самом начале полёта dist не может уйти ниже нуля.
+    const next = Math.min(target, this.miaX + this.dist);
+    const delta = this.miaX - next;
+    if (delta) {
+      this.dist += delta;
+      this.miaX = next;
+    }
   }
 
   flap() {
@@ -439,11 +455,12 @@ export class Sim {
       this.hazards.push({ type: 'swirl', x: midX, y: beside(110, 170), r: SWIRL_REACH, phase: r() * 6.28, on: false, dir: pick() ? -1 : 1 });
       midBusy = true;
     }
-    // Подарки уровня: кокос, манго-шейк, ракушка (вместо рыбки, если места уже нет)
-    if (!midBusy && idx > 0 && chance(0.22)) {
+    // Подарки третьего уровня (Пхукет): кокос, манго-шейк, ракушка (вместо рыбки, чтобы не перекрывались и не попадали в другие уровни)
+    if (PHUKET_THEMES.has(p.theme) && !midBusy && idx > 0 && chance(0.22)) {
       const side = pathY(0.5) > 330 ? -1 : 1;
       const kind = hz.includes('coconut') ? 'coconut' : hz.includes('mangoSticky') ? 'mangoSticky' : pick() ? 'mango' : 'shell';
       this.addItem(kind, midX, clamp(pathY(0.5) + side * 100, 70, GROUND - 70));
+      midBusy = true;
     }
 
     // золотая рыбка — в стороне от безопасной траектории
@@ -736,7 +753,7 @@ export class Sim {
       } else if (h.type === 'bat') {
         h.x += h.vx * dt;
         h.y = h.y0 + Math.sin(h.phase + this.t * 3.2) * h.amp;
-      } else if (h.type === 'dust' || h.type === 'bun' || h.type === 'soldier' || h.type === 'scooter') {
+      } else if (h.type === 'dust' || h.type === 'bun' || h.type === 'soldier' || h.type === 'scooter' || h.type === 'umbrella') {
         // положение зависит только от того, сколько Мии осталось до места встречи — ширина экрана ни при чём
         h.x = h.mx + h.k * (h.mx - wx);
         if (h.type === 'dust') h.y = h.y0 + Math.sin(h.phase + this.t * 2.1) * 14;

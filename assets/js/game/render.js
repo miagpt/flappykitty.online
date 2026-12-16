@@ -4,7 +4,7 @@ import { WORLD, POWERUPS } from './levels.js';
 import { THEMES, hash, heartPath, rr } from './themes.js';
 import { BEACH_ITEMS } from './beach.js';
 import { drawBeachWear } from './beach-layers.js';
-import { drawNewYearObstacle } from './newyear-obstacles.js';
+import { NEWYEAR_HAZARD, drawNewYearObstacle } from './newyear-obstacles.js';
 
 const G = WORLD.GROUND;
 const TAU = Math.PI * 2;
@@ -407,8 +407,10 @@ export class Renderer {
     // опасности
     for (const h of sim.hazards) {
       const x = wx(h.x);
-      if (x < -60 || x > W + 60) continue;
-      if (sim.theme.startsWith('newyear-')) drawNewYearObstacle(this.ctx, sim.theme, x, h.y, h, t);
+      // Широкие объекты (самолёт L=168, отливное течение r=150) не должны пропадать на краю кадра.
+      const pad = h.type === 'plane' ? 200 : Math.max(60, (h.r || 0) + 50);
+      if (x < -pad || x > W + pad) continue;
+      if (NEWYEAR_HAZARD[sim.theme] === h.type) drawNewYearObstacle(this.ctx, sim.theme, x, h.y, h, t);
       else if (h.type === 'drop') this.drop(x, h.y);
       else if (h.type === 'balloon') this.balloon(x, h.y, h.hue, t);
       else if (h.type === 'cucumber') this.cucumber(x, h.y, t);
@@ -1805,7 +1807,7 @@ export class Renderer {
     // Пляжный набор: рисуем вещи в координатах «центр головы = (0,0)» на отдельном холсте
     // и вырезаем силуэтом Мии, иначе они висели бы в воздухе рядом с ней.
     // Крылья и хитбокс остаются прежними — вещи ничего не меняют в правилах.
-    if (this.beach && this.beach.swim) {
+    if (this.beach && Object.values(this.beach).some(Boolean)) {
       const wear = this.wearLayer(st.canvas.width, st.canvas.height);
       const wctx = wear.ctx;
       wctx.clearRect(0, 0, wear.canvas.width, wear.canvas.height);
@@ -1867,15 +1869,19 @@ export class Renderer {
     // тень-предупреждение на полосе
     ctx.fillStyle = 'rgba(60,50,60,.18)';
     ctx.beginPath();
-    ctx.ellipse(x + L * 0.2, G - 8, L * 0.42, 12, 0, 0, TAU);
+    ctx.ellipse(x, G - 8, L * 0.42, 12, 0, 0, TAU);
     ctx.fill();
-    // корпус
-    planeShape(ctx, x + L * 0.3, h.y, L, '#F7F9FC', '#DCE3EA', '#FF6B5A');
+    // корпус: борт летит влево, струя остаётся справа — отражаем шаблон носом вперёд и центрируем на хитбоксе
+    ctx.save();
+    ctx.translate(x, h.y);
+    ctx.scale(-1, 1);
+    planeShape(ctx, 0, 0, L, '#F7F9FC', '#DCE3EA', '#FF6B5A');
+    ctx.restore();
     // мигающий огонёк на крыле
     const blink = Math.sin(t * 12) > 0 ? 0.9 : 0.2;
     ctx.fillStyle = `rgba(255,90,80,${blink})`;
     ctx.beginPath();
-    ctx.arc(x + L * 0.26, h.y - 2, 4, 0, TAU);
+    ctx.arc(x + L * 0.04, h.y - 2, 4, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
@@ -2011,12 +2017,20 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.translate(x, h.y);
-    if (h.state === 'sit') {
+    if (h.state === 'sit' || h.state === 'warn') {
       // камень
       ctx.fillStyle = 'rgba(90,110,90,.55)';
       ctx.beginPath();
       ctx.ellipse(0, 22, 26, 9, 0, 0, TAU);
       ctx.fill();
+      if (h.state === 'warn') {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 24);
+        ctx.strokeStyle = `rgba(255,140,90,${0.4 + 0.5 * pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 22, 28 + pulse * 8, 10 + pulse * 3, 0, 0, TAU);
+        ctx.stroke();
+      }
     }
     ctx.fillStyle = '#8A6A50';
     ctx.beginPath();
@@ -2116,11 +2130,19 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.translate(x, h.y);
-    if (h.state === 'sit') {
+    if (h.state === 'sit' || h.state === 'warn') {
       ctx.fillStyle = 'rgba(120,98,70,.4)';
       ctx.beginPath();
       ctx.arc(0, 6, 12, Math.PI, TAU);
       ctx.fill();
+      if (h.state === 'warn') {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 24);
+        ctx.strokeStyle = `rgba(224,98,63,${0.4 + 0.5 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 6, 14 + pulse * 6, Math.PI, TAU);
+        ctx.stroke();
+      }
     }
     ctx.fillStyle = '#E0623F';
     ctx.beginPath();

@@ -56,9 +56,13 @@ try {
       });
       const oldCache = 'flappykitty-fk-browser-test-old';
       assert.ok((await page.evaluate(() => caches.keys())).includes(oldCache));
-      const noteThumbs = ['airport', 'typhoon', 'runway', 'patong', 'longtail', 'karon', 'oldtown', 'tuk-tuk', 'buddha', 'promthep']
-        .map((name) => `assets/img/gallery/trip-${name}-thumb.webp`);
-      const bonusPaths = ['cake-2', 'raincoat-side', 'bonus-angel'].flatMap((name) => [
+      const noteThumbs = [
+        ...['airport', 'typhoon', 'runway', 'patong', 'longtail', 'karon', 'oldtown', 'tuk-tuk', 'buddha', 'promthep']
+          .map((name) => `assets/img/gallery/trip-${name}-thumb.webp`),
+        ...['31-newyear-bags', '32-newyear-treebox', '33-newyear-ornaments', '34-newyear-snow', '35-newyear-lights', '36-newyear-gifts', '37-newyear-plush', '38-newyear-candy', '39-newyear-branch', '40-newyear-finale']
+          .map((name) => `assets/img/gallery/${name}-thumb.webp`),
+      ];
+      const bonusPaths = ['cake-2', 'raincoat-side', 'bonus-angel', '41-newyear-bonus'].flatMap((name) => [
         `assets/img/gallery/${name}.webp`, `assets/img/gallery/${name}-thumb.webp`,
       ]);
       const precached = await page.evaluate(async (name, paths) => {

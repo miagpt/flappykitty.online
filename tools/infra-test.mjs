@@ -188,3 +188,23 @@ for (const cached of [undefined, response('cached')]) {
   }
 }
 console.log('✓ Offline: сетевой тайм-аут с копией и без, ошибки Cache API, сети и поздний ответ.');
+
+// Навигация в корень папки (без index.html) без сети возвращает закешированный index.html.
+{
+  const indexRes = response('index');
+  const cache = {
+    async match(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      return key === 'index.html' ? indexRes : undefined;
+    },
+    async put() {},
+  };
+  const self = { location: { origin: 'https://miagpt.github.io', href: 'https://miagpt.github.io/flappykitty.online/sw.js' }, addEventListener() {} };
+  const fromCache = vm.runInNewContext(source + '\nfromCache;', {
+    self, caches: { async open() { return cache; } }, URL, Promise, Response, setTimeout, clearTimeout,
+  });
+  assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/', mode: 'navigate' }), indexRes, 'корень папки → index.html');
+  assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/missing.html', mode: 'navigate' }), undefined, 'чужой путь не подменяется index.html');
+  assert.equal(await fromCache({ url: 'https://miagpt.github.io/flappykitty.online/', mode: 'cors' }), undefined, 'не-навигация не подменяется index.html');
+  console.log('✓ Offline: корень папки при навигации отдаёт index.html.');
+}

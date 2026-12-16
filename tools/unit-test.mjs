@@ -840,6 +840,7 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
     s.setTheme('letter');
     s.setTheme('email'); // музыка второго письма
     s.setTheme('letter3'); // музыка третьего письма
+    s.setTheme('letter4'); // музыка четвёртого письма
     assert.deepEqual([...unknownThemes], [], `незнакомые темы музыки: ${[...unknownThemes].join(', ')}`);
   });
   test('все звуки, которые зовёт игра, есть в audio.js', () => {
@@ -910,6 +911,204 @@ test('согласованные подсказки раундов 23 и 25', ()
       }
     }
     assert.ok(seen.has('windWarn'), 'ветер ни разу не предупредил о себе');
+  });
+}
+
+/* ---------- регрессии глубокого аудита ---------- */
+
+{
+  const { drawBeachWear } = await import('../assets/js/game/beach-layers.js');
+  const { BEACH_ITEMS } = await import('../assets/js/game/beach.js');
+  const { NEWYEAR_HAZARD, drawNewYearObstacle } = await import('../assets/js/game/newyear-obstacles.js');
+  const { Renderer } = await import('../assets/js/game/render.js');
+
+  test('setViewW в полёте сдвигает miaX и сохраняет мировую позицию Мии', () => {
+    const sim = new Sim({ mode: 'story', roundId: 1, viewW: 960, seed: 1 });
+    sim.flap();
+    sim.dist = 300;
+    const wx = sim.dist + sim.miaX;
+    sim.setViewW(380);
+    assert.equal(sim.viewW, 380);
+    assert.ok(sim.miaX >= 96 && sim.miaX <= 120, `на узком экране miaX должен сдвинуться влево, а не ${sim.miaX}`);
+    assert.ok(Math.abs(sim.dist + sim.miaX - wx) < 1e-6, 'мировая позиция Мии не должна скакать');
+    // В самом начале полёта (dist = 0) dist не уходит ниже нуля при расширении экрана.
+    const start = new Sim({ mode: 'story', roundId: 1, viewW: 380, seed: 1 });
+    start.flap();
+    const wx0 = start.dist + start.miaX;
+    start.setViewW(960);
+    assert.ok(start.dist >= 0, 'dist не должен стать отрицательным');
+    assert.ok(Math.abs(start.dist + start.miaX - wx0) < 1e-6, 'позиция в мире сохраняется и при dist = 0');
+  });
+
+  test('подарки Пхукета не появляются в других уровнях и не накладываются на рыбку', () => {
+    const treats = new Set(['mango', 'shell', 'coconut', 'mangoSticky']);
+    for (const roundId of [1, 11, 20, 31, 40]) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const sim = new Sim({ mode: 'story', roundId, viewW: 4000, seed });
+        const leaked = sim.items.filter((i) => treats.has(i.type));
+        assert.equal(leaked.length, 0, `раунд ${roundId}, seed ${seed}: попали подарки Пхукета`);
+      }
+    }
+    let found = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+      const sim = new Sim({ mode: 'story', roundId: 24, viewW: 4000, seed });
+      const tr = sim.items.filter((i) => treats.has(i.type));
+      const fish = sim.items.filter((i) => i.type === 'fish');
+      found += tr.length;
+      for (const t of tr) {
+        for (const f of fish) assert.ok(Math.abs(t.x - f.x) > 10, `подарок ${t.type} наложился на рыбку`);
+      }
+    }
+    assert.ok(found > 0, 'в третьем уровне подарки Пхукета должны появляться');
+  });
+
+  test('пляжный зонт движется навстречу Мие', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 50 && !checked; seed++) {
+      const sim = new Sim({ mode: 'story', roundId: 24, viewW: 2500, seed });
+      const u = sim.hazards.find((h) => h.type === 'umbrella');
+      if (!u) continue;
+      checked++;
+      sim.flap();
+      sim.inv = 5;
+      sim.step(1 / 60);
+      const x1 = u.x; // после первого шага oncoming встаёт справа на дистанции h.mx + k*(h.mx - wx)
+      for (let i = 0; i < 60; i++) {
+        sim.mia.y = 300;
+        sim.mia.vy = 0;
+        sim.step(1 / 60);
+      }
+      assert.ok(u.x < x1 - 50, `зонт должен двигаться навстречу: было ${x1}, стало ${u.x}`);
+    }
+    assert.ok(checked > 0, 'не удалось найти зонт в раунде 24');
+  });
+
+  test('градиент фонарика trinket-krathong задан в масштабе 0..1 (r0 < r1)', () => {
+    const grads = [];
+    const ctx = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? (...a) => { grads.push(a); return { addColorStop() {} }; } : () => {}) });
+    drawBeachWear(ctx, { swim: null, hat: null, glasses: null, trinket: 'trinket-krathong' }, BEACH_ITEMS);
+    assert.ok(grads.length > 0, 'должен создаваться радиальный градиент свечения');
+    for (const [, , r0, , , r1] of grads) assert.ok(r0 > 0 && r0 < r1 && r1 <= 1, `неверный радиус градиента: ${r0} → ${r1}`);
+  });
+
+  test('пляжные вещи без купальника рисуются поверх Мии', () => {
+    let wearDrawn = false;
+    const makeCtx = (onDraw) => new Proxy({}, {
+      get: (_, k) => {
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+        if (k === 'fill' || k === 'stroke' || k === 'drawImage') return (...a) => { if (onDraw) onDraw(k, a); };
+        return () => {};
+      },
+    });
+    const fakeCanvas = (w, h, onDraw) => ({ width: w, height: h, clientWidth: w, clientHeight: h, getContext: () => makeCtx(onDraw) });
+    const prevDoc = globalThis.document;
+    globalThis.document = {
+      createElement: () => fakeCanvas(10, 10, (k) => { if (k === 'fill' || k === 'stroke') wearDrawn = true; }),
+    };
+    try {
+      const r = new Renderer(fakeCanvas(380, 720));
+      r.skin = SKINS[0];
+      r.sticker = { canvas: { width: 100, height: 100 }, ratio: 1, pad: 0.04 };
+      r.setBeach({ swim: null, hat: 'hat-straw', glasses: null, trinket: null });
+      const sim = new Sim({ mode: 'story', roundId: 24, viewW: 380, seed: 1 });
+      r.mia(sim, 0, THEMES.patong);
+      assert.equal(wearDrawn, true, 'надетая панамка должна рисоваться и без купальника');
+    } finally {
+      globalThis.document = prevDoc;
+    }
+  });
+
+  test('новогодние препятствия: карта обитателей совпадает с уровнями, idle не рисует луч', () => {
+    for (const r of ROUNDS.filter((x) => x.level === 4)) {
+      assert.ok(r.hazards.includes(NEWYEAR_HAZARD[r.theme]), `${r.theme}: обитатель в NEWYEAR_HAZARD не совпадает с levels.js`);
+    }
+    assert.notEqual(NEWYEAR_HAZARD['newyear-bags'], 'cucumber', 'огурец не должен маскироваться под ленты');
+    for (const theme of ['newyear-lights', 'newyear-finale']) {
+      let ops = 0;
+      const ctx = new Proxy({}, { get: () => () => { ops++; } });
+      drawNewYearObstacle(ctx, theme, 120, 220, { type: theme === 'newyear-lights' ? 'lightning' : 'firework', state: 'idle', timer: 0 }, 0.5);
+      assert.equal(ops, 0, `${theme} в состоянии idle не должен рисовать опасность`);
+      let drawn = 0;
+      const ctxWarn = new Proxy({}, { get: (_, k) => () => { if (k === 'fillRect' || k === 'stroke') drawn++; } });
+      drawNewYearObstacle(ctxWarn, theme, 120, 220, { type: theme === 'newyear-lights' ? 'lightning' : 'firework', state: 'warn', timer: 0.4 }, 0.5);
+      assert.ok(drawn > 0, `${theme} в состоянии warn должен показывать предупреждение`);
+    }
+  });
+
+  test('дальний план новогодних сцен не прыгает по вертикали на границе плитки', () => {
+    const sample = (scroll) => {
+      const ys = [];
+      const ctx = new Proxy({}, {
+        get: (_, k) => {
+          if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+          if (k === 'arc') return (x, y) => ys.push([Math.round(x), Math.round(y)]);
+          return () => {};
+        },
+      });
+      THEMES['newyear-ornaments'].far(ctx, 400, scroll);
+      return ys.filter(([, y]) => y >= 220 && y <= 380);
+    };
+    // step = 190, shift = scroll * 0.22; граница 190 / 0.22 ≈ 863.636
+    const before = sample(863);
+    const after = sample(864);
+    const matched = before.filter(([bx, by]) => after.some(([ax, ay]) => Math.abs(ax - bx) <= 2 && ay === by));
+    assert.ok(matched.length >= 6, 'высота шаров дальнего плана не должна меняться при пересечении границы плитки');
+  });
+
+  test('у каждой темы игры есть градиент карточки на экране уровней', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'assets/css/game.css'), 'utf8');
+    const styled = new Set([...css.matchAll(/\.level\[data-theme='([^']+)'\]/g)].map((m) => m[1]));
+    const missing = Object.keys(THEMES).filter((k) => !styled.has(k));
+    assert.deepEqual(missing, [], `в game.css нет стиля карточки для тем: ${missing.join(', ')}`);
+  });
+
+  test('все бонус-фото из альбома (включая полное) включены в CORE service worker', () => {
+    const gallery = fs.readFileSync(path.join(ROOT, 'gallery.html'), 'utf8');
+    const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    const fulls = [...gallery.matchAll(/class="album-bonus"[\s\S]*?data-full="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(fulls.length, LEVELS.length, 'по одному бонус-фото на уровень');
+    for (const file of fulls) assert.ok(sw.includes(`'${file}'`), `в sw.js CORE нет ${file}`);
+  });
+
+  test('404.html валидирует сегмент репозитория перед записью <base href>', () => {
+    const html = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const run = (hostname, pathname) => {
+      let out = '';
+      new Function('location', 'document', script)({ hostname, pathname }, { write: (s) => { out += s; } });
+      return out.match(/<base href="([^"]*)">/)?.[1];
+    };
+    assert.equal(run('flappykitty.online', '/nope/deep'), '/');
+    assert.equal(run('miagpt.github.io', '/flappykitty.online/nope/deep'), '/flappykitty.online/');
+    assert.equal(run('miagpt.github.io', '//evil.example/x'), '/');
+    assert.equal(run('miagpt.github.io', '/bad"><svg>/x'), '/');
+    assert.equal(run('miagpt.github.io', '/'), '/');
+  });
+
+  test('plane рисуется носом влево и центрируется на хитбоксе x', () => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_, k) => (...a) => { calls.push([k, ...a]); if (k.startsWith('create')) return { addColorStop() {} }; } });
+    const r = new Renderer({ getContext: () => ctx, width: 400, height: 720, style: {} });
+    r.viewW = 400;
+    r.plane(200, { state: 'fly', y: 180 }, 0);
+    assert.ok(calls.some((c) => c[0] === 'scale' && c[1] === -1 && c[2] === 1), 'борт должен быть отражён носом влево');
+    const shadow = calls.find((c) => c[0] === 'ellipse');
+    assert.ok(shadow && Math.abs(shadow[1] - 200) < 0.01, `тень должна быть по центру x=200, получено ${shadow?.[1]}`);
+    const flipAt = calls.findIndex((c) => c[0] === 'scale' && c[1] === -1 && c[2] === 1);
+    const tr = calls[flipAt - 1];
+    assert.ok(tr && tr[0] === 'translate' && Math.abs(tr[1] - 200) < 0.01 && Math.abs(tr[2] - 180) < 0.01, 'корпус должен центрироваться на (x, h.y)');
+  });
+
+  test('Renderer.handle принимает все события из sim.js без координат и без падений', () => {
+    const simSrc = fs.readFileSync(path.join(ROOT, 'assets/js/game/sim.js'), 'utf8');
+    const types = [...new Set([...simSrc.matchAll(/emit\('([^']+)'/g)].map((m) => m[1]))];
+    assert.ok(types.length >= 35, 'в sim.js ожидается полный набор игровых событий');
+    const ctx = new Proxy({}, { get: (_, k) => (...a) => (k.startsWith('create') ? { addColorStop() {} } : undefined) });
+    const r = new Renderer({ getContext: () => ctx, width: 400, height: 720, style: {} });
+    const sim = { dist: 100, miaX: 120, mia: { y: 300 }, theme: 'phuket' };
+    for (const type of types) {
+      assert.doesNotThrow(() => r.handle({ type, kind: 'shield', lives: 0 }, sim), `ошибка в handle для события ${type}`);
+    }
   });
 }
 
