@@ -1263,8 +1263,11 @@ function bind() {
     }
   });
 
-  // вкладку закрыли посреди полёта — собранные сердечки всё равно остаются
-  window.addEventListener('pagehide', bankHearts);
+  // вкладку закрыли посреди полёта или в слоу-мо после победы — не теряем сердечки и зачёт раунда
+  window.addEventListener('pagehide', () => {
+    if (sim && sim.status === 'won' && !sim.wonHandled) showWin();
+    bankHearts();
+  });
   // возврат кнопкой «Назад» из bfcache Safari: прогресс или звук могли измениться на других страницах
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) location.reload();

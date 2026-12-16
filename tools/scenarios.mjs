@@ -676,6 +676,20 @@ NAMES.push('игра: в меню на широком экране нет опа
   equal(fk.sound.musicOn, false, 'музыка не запущена в свёрнутой вкладке');
 });
 
+NAMES.push('игра: pagehide во время слоу-мо после победы фиксирует раунд один раз'); await test('игра: pagehide во время слоу-мо после победы фиксирует раунд один раз', async () => {
+  const fk = await game({ levels: { 1: { done: true, stars: 3, hearts: 10 } }, hearts: 5 }, '', 'menu');
+  fk.startRound(2);
+  fk.beginPlay();
+  fk.sim.status = 'won';
+  fk.sim.hearts = 6; fk.sim.pathHearts = 6; fk.sim.heartsTotal = 6; fk.sim.lostLives = 0;
+  globalThis.window.dispatchEvent(new globalThis.window.Event('pagehide'));
+  equal(fk.screen, 'win', 'pagehide открыл экран победы');
+  equal(fk.save.data.levels[2]?.done, true, 'победа сохранена при pagehide');
+  const heartsAfterFirst = fk.save.data.hearts;
+  globalThis.window.dispatchEvent(new globalThis.window.Event('pagehide'));
+  equal(fk.save.data.hearts, heartsAfterFirst, 'повторный pagehide не дублирует награду');
+});
+
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);

@@ -408,7 +408,7 @@ export class Sound {
       }
       case 'heart': {
         // собираешь подряд — нота поднимается по пентатонике текущего мира, не фальшивя поверх музыки
-        if (opt.streak) this.combo = (opt.streak - 1) % 10;
+        if (Number.isInteger(opt.streak) && opt.streak > 0) this.combo = (opt.streak - 1) % 10;
         else {
           if (now - this.comboT > 1.2) this.combo = 0;
           else this.combo++;
@@ -744,7 +744,7 @@ export class Sound {
       if (!immediate && this.ctx.state === 'running') run.gain.linearRampToValueAtTime(0, t + 0.05);
       else run.gain.setValueAtTime(0, t);
     } catch (e) {
-      run.disconnect();
+      try { run.disconnect(); } catch (e2) { /* уже отсоединён */ }
       return;
     }
     // Длинные ноты заканчиваются сами; отсоединяем их шину и после сворачивания вкладки.
@@ -754,7 +754,10 @@ export class Sound {
   setTheme(theme) {
     // Незнакомая тема раньше молча играла «по умолчанию»: письмо № 2 так и осталось
     // без своей музыки. Запоминаем такие имена — их ловит проверка в unit-test.mjs.
-    if (!Object.hasOwn(ROOTS, theme)) unknownThemes.add(theme);
+    if (typeof theme !== 'string' || !Object.hasOwn(ROOTS, theme)) {
+      unknownThemes.add(theme);
+      if (typeof theme !== 'string') return;
+    }
     this.theme = theme;
   }
 
