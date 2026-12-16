@@ -110,7 +110,7 @@ export function drawNewYearObstacle(ctx, theme, x, y, h, t) {
     case 'newyear-ornaments': { // качающиеся ёлочные шары (безопасный бонус +2 сердечка)
       const sway = Math.sin(t * 2 + (h.phase || 0)) * 8;
       ctx.strokeStyle = '#C7A65B'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(sway, -18); ctx.stroke();
-      ctx.fillStyle = ['#D94D69', '#4B9A77', '#6A8CC7', '#E6B84F'][h.hue || 0];
+      ctx.fillStyle = ['#D94D69', '#4B9A77', '#6A8CC7', '#E6B84F'][Math.abs(h.hue || 0) % 4];
       ctx.beginPath(); ctx.arc(sway, 0, 20, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
       // Небольшое сердечко на шаре: подсказывает, что его можно собирать.

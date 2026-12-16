@@ -81,6 +81,15 @@ const HEART_SCALE = {
   minor: [0, 3, 5, 7, 10, 12, 15, 17, 19, 22],
 };
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const rootOf = (theme) => (Object.hasOwn(ROOTS, theme) ? ROOTS[theme] : 0);
+const styleOf = (theme) => (Object.hasOwn(STYLE, theme) ? STYLE[theme] : {});
+// Опорная нота (A4..G#5, MIDI 69..80) для перезвонов сердечек и серий.
+// У минорных тем PROG.minor строится в параллельном миноре (тоника root - 3), поэтому сдвигаем базу на -3.
+function scaleBase(theme) {
+  const minor = !!styleOf(theme).minor;
+  const off = rootOf(theme) - (minor ? 3 : 0);
+  return 72 + (off - 12 * Math.floor((off + 3) / 12));
+}
 
 /** Короткий тёплый импульсный отклик для стерео-реверберации (генерируется один раз, без файлов). */
 function makeReverbBuffer(ctx, sec = 1.25) {
@@ -251,9 +260,11 @@ export class Sound {
 
   tone(freq, dur, { type = 'sine', vol = 0.2, to = null, delay = 0, out = this.sfx, attack = 0.005, cutoff = null, wet = 0 } = {}) {
     if (!this.ctx || !out || !Number.isFinite(freq) || freq <= 0 || !Number.isFinite(dur) || dur <= 0.005) return;
-    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
-    const safeVol = Math.max(0.0001, vol);
-    const atk = Math.min(Math.max(0.002, attack), dur * 0.45);
+    const safeDelay = Number.isFinite(delay) && delay > 0 ? delay : 0;
+    const t = this.ctx.currentTime + safeDelay;
+    const safeVol = Number.isFinite(vol) && vol > 0.0001 ? vol : 0.0001;
+    const safeAttack = Number.isFinite(attack) ? attack : 0.005;
+    const atk = Math.min(Math.max(0.002, safeAttack), dur * 0.45);
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     const nodes = [o, g];
@@ -267,7 +278,7 @@ export class Sound {
     // у square/sawtooth срезаем самые резкие верхние гармоники, чтобы звук оставался тёплым
     const fc = cutoff ?? (type === 'square' ? 2400 : type === 'sawtooth' ? 2200 : null);
     let head = o;
-    if (fc) {
+    if (Number.isFinite(fc) && fc > 0) {
       const f = this.ctx.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.setValueAtTime(fc, t);
@@ -277,7 +288,7 @@ export class Sound {
       nodes.push(f);
     }
     head.connect(g).connect(out);
-    if (out !== this.musicRun) this.sendReverb(g, wet, nodes);
+    if (out !== this.musicRun && Number.isFinite(wet) && wet > 0) this.sendReverb(g, wet, nodes);
     o.onended = () => {
       for (const n of nodes) { try { n.disconnect(); } catch (e) { /* уже отсоединён */ } }
     };
@@ -287,18 +298,20 @@ export class Sound {
 
   noise(dur, { vol = 0.2, freq = 1200, q = 0.8, type = 'bandpass', delay = 0, out = this.sfx, to = null, attack = 0.008, wet = 0 } = {}) {
     if (!this.ctx || !out || !Number.isFinite(dur) || dur <= 0.005) return;
-    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
-    const safeVol = Math.max(0.0001, vol);
-    const atk = Math.min(Math.max(0.003, attack), dur * 0.4);
+    const safeDelay = Number.isFinite(delay) && delay > 0 ? delay : 0;
+    const t = this.ctx.currentTime + safeDelay;
+    const safeVol = Number.isFinite(vol) && vol > 0.0001 ? vol : 0.0001;
+    const safeAttack = Number.isFinite(attack) ? attack : 0.008;
+    const atk = Math.min(Math.max(0.003, safeAttack), dur * 0.4);
     const buf = this.getNoiseBuffer();
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
-    f.frequency.setValueAtTime(Math.max(40, freq), t);
+    f.frequency.setValueAtTime(Number.isFinite(freq) ? Math.max(40, freq) : 1200, t);
     if (to && Number.isFinite(to) && to > 40) f.frequency.exponentialRampToValueAtTime(to, t + dur);
-    f.Q.value = q;
+    f.Q.value = Number.isFinite(q) && q > 0 ? q : 0.8;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(safeVol, t + atk);
@@ -306,7 +319,7 @@ export class Sound {
     g.gain.linearRampToValueAtTime(0, t + dur + 0.012);
     const nodes = [src, f, g];
     src.connect(f).connect(g).connect(out);
-    if (out !== this.musicRun) this.sendReverb(g, wet, nodes);
+    if (out !== this.musicRun && Number.isFinite(wet) && wet > 0) this.sendReverb(g, wet, nodes);
     src.onended = () => {
       for (const n of nodes) { try { n.disconnect(); } catch (e) { /* уже отсоединён */ } }
     };
@@ -318,7 +331,10 @@ export class Sound {
 
   meow(delay = 0, pitch = 1, vol = 0.22) {
     if (!this.ctx || !this.sfx) return;
-    const t = Math.max(this.ctx.currentTime, this.ctx.currentTime + delay);
+    const safeDelay = Number.isFinite(delay) && delay > 0 ? delay : 0;
+    const safePitch = Number.isFinite(pitch) && pitch > 0 ? pitch : 1;
+    const safeVol = Number.isFinite(vol) && vol > 0.0001 ? vol : 0.0001;
+    const t = this.ctx.currentTime + safeDelay;
     const o1 = this.ctx.createOscillator();
     const o2 = this.ctx.createOscillator();
     const f1 = this.ctx.createBiquadFilter();
@@ -327,13 +343,13 @@ export class Sound {
     const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
     o1.type = 'sawtooth';
-    o1.frequency.setValueAtTime(510 * pitch, t);
-    o1.frequency.linearRampToValueAtTime(860 * pitch, t + 0.12);
-    o1.frequency.linearRampToValueAtTime(610 * pitch, t + 0.4);
+    o1.frequency.setValueAtTime(510 * safePitch, t);
+    o1.frequency.linearRampToValueAtTime(860 * safePitch, t + 0.12);
+    o1.frequency.linearRampToValueAtTime(610 * safePitch, t + 0.4);
     o2.type = 'triangle';
-    o2.frequency.setValueAtTime(1020 * pitch, t);
-    o2.frequency.linearRampToValueAtTime(1720 * pitch, t + 0.12);
-    o2.frequency.linearRampToValueAtTime(1220 * pitch, t + 0.4);
+    o2.frequency.setValueAtTime(1020 * safePitch, t);
+    o2.frequency.linearRampToValueAtTime(1720 * safePitch, t + 0.12);
+    o2.frequency.linearRampToValueAtTime(1220 * safePitch, t + 0.4);
     f1.type = 'bandpass';
     f1.Q.value = 3.2;
     f1.frequency.setValueAtTime(920, t);
@@ -348,7 +364,7 @@ export class Sound {
     lp.type = 'lowpass';
     lp.frequency.value = 3400;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + 0.045);
+    g.gain.exponentialRampToValueAtTime(safeVol, t + 0.045);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.43);
     g.gain.linearRampToValueAtTime(0, t + 0.45);
     const nodes = [o1, o2, f1, f2, g2, lp, g];
@@ -398,18 +414,18 @@ export class Sound {
           else this.combo++;
         }
         this.comboT = now;
-        const minor = !!(STYLE[this.theme] && STYLE[this.theme].minor);
+        const minor = !!styleOf(this.theme).minor;
         const scale = minor ? HEART_SCALE.minor : HEART_SCALE.major;
-        const base = 72 + ((ROOTS[this.theme] || 0) + 12) % 12;
-        const n = Math.min(98, base + scale[Math.min(this.combo, scale.length - 1)]);
+        const base = scaleBase(this.theme);
+        const n = base + scale[Math.min(this.combo, scale.length - 1)];
         this.tone(midi(n), 0.19, { type: 'sine', vol: 0.15, wet: 0.22 });
-        this.tone(midi(n + 12), 0.24, { type: 'sine', vol: 0.055, delay: 0.028, wet: 0.26 });
+        if (n <= 93) this.tone(midi(n + 12), 0.24, { type: 'sine', vol: 0.055, delay: 0.028, wet: 0.26 });
         break;
       }
       case 'streak': {
         // серия из десяти сердечек — короткий перелив вверх в ладу мира
-        const base = 72 + ((ROOTS[this.theme] || 0) + 12) % 12;
-        const minor = !!(STYLE[this.theme] && STYLE[this.theme].minor);
+        const minor = !!styleOf(this.theme).minor;
+        const base = scaleBase(this.theme);
         const notes = minor ? [0, 3, 7, 12] : [0, 4, 7, 12];
         notes.forEach((step, i) => this.tone(midi(base + step), 0.26, { type: 'triangle', vol: 0.115, delay: i * 0.045, wet: 0.28 }));
         this.tone(midi(base + (minor ? 15 : 16)), 0.56, { type: 'sine', vol: 0.07, delay: 0.2, wet: 0.34 });
@@ -732,19 +748,19 @@ export class Sound {
       return;
     }
     // Длинные ноты заканчиваются сами; отсоединяем их шину и после сворачивания вкладки.
-    setTimeout(() => run.disconnect(), 5000);
+    setTimeout(() => { try { run.disconnect(); } catch (e) { /* уже отсоединён */ } }, 5000);
   }
 
   setTheme(theme) {
     // Незнакомая тема раньше молча играла «по умолчанию»: письмо № 2 так и осталось
     // без своей музыки. Запоминаем такие имена — их ловит проверка в unit-test.mjs.
-    if (!(theme in ROOTS)) unknownThemes.add(theme);
+    if (!Object.hasOwn(ROOTS, theme)) unknownThemes.add(theme);
     this.theme = theme;
   }
 
   /** На мгновение приглушает музыку, чтобы важный звук (удар, победа) было слышно. */
   duck(sec) {
-    if (!this.ctx || !this.mus) return;
+    if (!this.ctx || !this.mus || !Number.isFinite(sec) || sec < 0) return;
     const t = this.ctx.currentTime;
     const g = this.mus.gain;
     g.cancelScheduledValues(t);
@@ -756,7 +772,7 @@ export class Sound {
   /** Настроение музыки. intensity 0…1 — насколько «раскрыта» мелодия (растёт к финишу и с серией сердечек);
       danger — осталась последняя жизнь; boost — действует кошачья мята. Можно вызывать каждый кадр. */
   setMood({ intensity = 0, danger = false, boost = false } = {}) {
-    this.intensity = Math.max(0, Math.min(1, intensity));
+    this.intensity = Number.isFinite(intensity) ? Math.max(0, Math.min(1, intensity)) : 0;
     this.danger = danger;
     this.boost = boost;
     if (!this.ctx || !this.musFilter) return;
@@ -775,11 +791,11 @@ export class Sound {
   schedule() {
     if (!this.ctx || !this.musicOn || !this.musicRun || this.sleeping || this.ctx.state === 'closed') return;
     const letter = LETTER_THEMES.has(this.theme);
-    const style = STYLE[this.theme] || {};
+    const style = styleOf(this.theme);
     const minor = !!style.minor;
     const bpm = style.bpm || (letter ? 66 : 100);
     const eighth = 60 / bpm / 2;
-    const root = 60 + (ROOTS[this.theme] || 0);
+    const root = 60 + rootOf(this.theme);
     const prog = minor ? PROG.minor : PROG.major;
     const out = this.musicRun;
     // Если страница подвисла, не доигрываем пропущенные ноты разом — продолжаем с текущего момента.

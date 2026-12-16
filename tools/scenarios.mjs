@@ -621,6 +621,41 @@ NAMES.push('страница записок обновляется при изм
   equal(text('#noteCount'), `Открыто 0 из ${CARDS}`, 'после сброса записки снова заперты');
 });
 
+NAMES.push('игра: повторный showWin не удваивает бонус, storage синхронизирует звук, WakeLock не утекает'); await test('игра: повторный showWin не удваивает бонус, storage синхронизирует звук, WakeLock не утекает', async () => {
+  const fk = await game({ hearts: 0, totalHearts: 0, sound: true, music: true }, '', 'menu');
+  // Гонка WakeLock: выходим из полёта до разрешения request('screen').
+  let resolveLock;
+  let released = 0;
+  Object.defineProperty(globalThis.navigator, 'wakeLock', {
+    configurable: true,
+    value: { request: () => new Promise((r) => { resolveLock = r; }) },
+  });
+  fk.startRound(1);
+  fk.beginPlay();
+  fk.go('menu');
+  resolveLock({ release: async () => { released++; }, addEventListener() {} });
+  await wait(20);
+  equal(released, 1, 'устаревший WakeLock должен освободиться сразу после разрешения');
+
+  // Повторный showWin на том же sim не начисляет бонус дважды.
+  fk.startRound(1);
+  fk.beginPlay();
+  fk.sim.status = 'won';
+  fk.sim.hearts = 10; fk.sim.pathHearts = 10; fk.sim.heartsTotal = 10; fk.sim.lostLives = 0;
+  fk.showWin();
+  const afterFirst = fk.save.data.hearts;
+  fk.showWin();
+  equal(fk.save.data.hearts, afterFirst, 'бонус за победу не удваивается');
+
+  // Событие storage отключает звук и музыку в текущей вкладке.
+  const next = { ...fk.save.data, sound: false, music: false };
+  globalThis.window.localStorage.setItem('flappykitty.save.v1', JSON.stringify(next));
+  globalThis.window.dispatchEvent(new globalThis.window.StorageEvent('storage', { key: 'flappykitty.save.v1' }));
+  equal(fk.sound.sound, false, 'sound выключен по storage');
+  equal(fk.sound.music, false, 'music выключена по storage');
+  equal(fk.sound.musicOn, false, 'воспроизведение музыки остановлено');
+});
+
 /* ---------- итог ---------- */
 
 const failed = results.filter((r) => !r.ok);

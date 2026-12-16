@@ -1,7 +1,7 @@
 /* Flappy Kitty · главный модуль: экраны, ввод, игровой цикл. */
 
 import { CONFIG, setSignature, isBirthday } from '../config.js';
-import { save } from '../storage.js';
+import { SAVE_KEY, save } from '../storage.js';
 import { LEVELS, OPEN_LEVELS, ROUNDS, roundsOf, roundsInLevel, firstRoundOf, SKINS, POWERUPS } from './levels.js';
 import { BEACH_SLOTS, BEACH_ITEMS, beachItemsOf } from './beach.js';
 import { drawBeachWear } from './beach-layers.js';
@@ -47,6 +47,7 @@ let envelopeTimer = null;
 let starTimers = [];
 let skinSeq = 0;
 let wakeLock = null;
+let wakeSeq = 0;
 let keyboardInput = false; // способ последнего взаимодействия, а не наличие hover на устройстве
 const motionPreference = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 let calm = !!motionPreference?.matches;
@@ -149,7 +150,10 @@ function go(name) {
   $$('.screen').forEach((s) => (s.hidden = s.dataset.name !== name));
   $('#hud').hidden = !(name === 'play' || name === 'pause');
   $('#hud').inert = name === 'pause';
-  if (name !== 'play') $('#hint').hidden = true;
+  if (name !== 'play') {
+    $('#hint').hidden = true;
+    clearTimeout(pendingTimer);
+  }
   if (name !== 'menu') hideBubble();
   if (name !== 'note') closeLetter();
   if (name !== 'win') clearStarTimers();
@@ -262,11 +266,17 @@ function pokeMia() {
 
 /** Не даём экрану телефона погаснуть посреди полёта. Не везде поддерживается — тогда просто ничего не делаем. */
 function keepAwake(on) {
+  const seq = ++wakeSeq;
   try {
     if (on && !wakeLock && navigator.wakeLock && !document.hidden) {
       navigator.wakeLock
         .request('screen')
         .then((l) => {
+          // пока ждали разрешения, игрок мог выйти из полёта, свернуть вкладку или переоткрыть экран
+          if (seq !== wakeSeq || document.hidden) {
+            l.release().catch(() => {});
+            return;
+          }
           wakeLock = l;
           l.addEventListener('release', () => {
             if (wakeLock === l) wakeLock = null;
@@ -435,7 +445,9 @@ function beachPreview(item) {
   c.width = 96;
   c.height = 96;
   c.className = 'beach__art';
+  c.setAttribute('aria-hidden', 'true');
   const ctx = c.getContext('2d');
+  if (!ctx) return c;
   // вещь нарисована в координатах Мии (0..1 по её росту) — здесь показываем её крупно и по центру
   ctx.translate(48, item.slot === 'hat' ? 84 : 52);
   ctx.scale(104, 104);
@@ -919,6 +931,9 @@ function buzz(pattern) {
 /* ---------- итоги ---------- */
 
 function showWin() {
+  clearTimeout(pendingTimer);
+  if (!sim || sim.wonHandled) return;
+  sim.wonHandled = true;
   const stars = sim.stars();
   const l = ROUNDS[roundId - 1];
   const bonus = stars * 5;
@@ -1202,6 +1217,7 @@ function bind() {
   window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
   stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     sound.unlock();
     const onControl = e.target instanceof Element && e.target.closest('button, a');
     if (screen === 'menu' && sim && sim.attract && !onControl) {
@@ -1228,7 +1244,7 @@ function bind() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const flapKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
     if (screen === 'play') {
       // Пробел на кнопке должен активировать кнопку, а не управлять полётом.
@@ -1252,16 +1268,21 @@ function bind() {
     if (e.persisted) location.reload();
   });
 
-  // изменение сохранения в другой вкладке: обновляем спокойные экраны, не сбивая активный полёт или записку
+  // изменение сохранения в другой вкладке: обновляем звук, облик и спокойные экраны, не сбивая полёт или записку
   window.addEventListener('storage', (e) => {
-    if (e.key !== 'flappykitty.save.v1' && e.key !== null) return;
+    if (e.key !== SAVE_KEY && e.key !== null) return;
     const d = save.data;
+    sound.setSound(d.sound);
+    sound.setMusic(d.music);
+    if (d.music && musicStarted && screen !== 'pause' && !document.hidden) sound.startMusic();
     renderer.setBeach(d.beach);
+    if (renderer.skin && renderer.skin.id !== d.skin) applySkin(d.skin).catch(() => {});
     if (screen === 'menu') {
       refreshMenu();
       placeMenuMia();
     } else if (screen === 'levels') renderLevels();
     else if (screen === 'wardrobe') renderSkins();
+    else if (screen === 'pause') syncToggles();
   });
 
   document.addEventListener('visibilitychange', () => {
