@@ -373,8 +373,9 @@ export class Sound {
     }
   }
 
-  emitSound(name, opt = {}) {
+  emitSound(name, opt) {
     if (!this.sound || !this.ctx || !this.sfx) return;
+    opt = opt || {};
     const now = this.ctx.currentTime;
     // два одинаковых звука в одном кадре не складываются в щелчок
     if (!NO_THROTTLE.has(name)) {

@@ -892,6 +892,18 @@ const freshSave = async () => (await import(`../assets/js/storage.js?copy=${++co
       // некорректные аргументы не бросают исключений
       s.tone(0, 0.2); s.tone(440, 0); s.tone(440, 0.01, { vol: 0, attack: 0.5, delay: -1 });
       s.noise(0); s.noise(0.1, { vol: -1, delay: -0.5 });
+      // все 60 SFX, которые находит e2e.mjs в emitSound, отрабатывают без ошибок с обоими вариантами opt
+      const start = src.indexOf('  emitSound(name, opt) {');
+      const end = src.indexOf('  /* ---------- музыка:', start);
+      assert.ok(start >= 0 && end > start, 'блок emitSound должен находиться парсером e2e.mjs');
+      const sfxNames = [...src.slice(start, end).matchAll(/case '([A-Za-z0-9]+)':/g)].map((m) => m[1]);
+      assert.ok(sfxNames.length >= 60, `ожидалось >= 60 SFX, найдено ${sfxNames.length}`);
+      for (const n of sfxNames) {
+        s.lastPlayed.clear();
+        s.emitSound(n, { streak: 37 });
+        s.lastPlayed.clear();
+        s.emitSound(n, {});
+      }
       const bAfterFirst = buffers;
       s.noise(0.1); s.noise(0.1); s.noise(0.1);
       assert.equal(buffers, bAfterFirst, 'буфер шума кэшируется, а не пересоздаётся на каждый вызов');
